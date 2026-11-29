@@ -29,6 +29,7 @@ $stmt = $pdo->query("
 
     LEFT JOIN people p
         ON p.team_id = t.id
+        AND p.active = 1
 
     GROUP BY
         t.id,

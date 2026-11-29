@@ -46,6 +46,36 @@ $teamId =
 
 /*
 |--------------------------------------------------------------------------
+| SITUAÇÃO
+|--------------------------------------------------------------------------
+|
+| active   = somente pessoas ativas (padrão)
+| inactive = somente inativas (para reativar alguém)
+| all      = todas
+|
+| Pessoas inativas não aparecem na lista, a não ser
+| que sejam pedidas.
+|
+*/
+
+$status =
+    $_GET['status'] ?? 'active';
+
+if (
+    !in_array(
+        $status,
+        ['active', 'inactive', 'all'],
+        true
+    )
+) {
+
+    $status = 'active';
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | EQUIPES
 |--------------------------------------------------------------------------
 */
@@ -151,6 +181,26 @@ if ($teamId) {
 
     $params[] =
         $teamId;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| FILTRO POR SITUAÇÃO
+|--------------------------------------------------------------------------
+*/
+
+if ($status !== 'all') {
+
+    $sql .= "
+        AND p.active = ?
+    ";
+
+    $params[] =
+        $status === 'active'
+            ? 1
+            : 0;
 
 }
 
@@ -434,6 +484,39 @@ $counts =
                     30,
                     0.04
                 );
+
+        }
+
+
+        /* Os cards filtram a lista pela situação */
+
+        a.summary-card {
+
+            display:
+                block;
+
+            text-decoration:
+                none;
+
+            cursor:
+                pointer;
+
+        }
+
+
+        a.summary-card:hover,
+        a.summary-card.selected {
+
+            border-color:
+                #02511F;
+
+        }
+
+
+        a.summary-card.selected {
+
+            background:
+                #E7F6EA;
 
         }
 
@@ -1123,21 +1206,12 @@ $counts =
     <section class="people-summary">
 
 
-        <div class="summary-card">
+        <!-- Cada card filtra a lista pela situação -->
 
-            <span>
-                Total
-            </span>
-
-
-            <strong>
-                <?= (int) $counts['total'] ?>
-            </strong>
-
-        </div>
-
-
-        <div class="summary-card">
+        <a
+            href="people.php"
+            class="summary-card <?= $status === 'active' ? 'selected' : '' ?>"
+        >
 
             <span>
                 Ativas
@@ -1148,10 +1222,13 @@ $counts =
                 <?= (int) $counts['active'] ?>
             </strong>
 
-        </div>
+        </a>
 
 
-        <div class="summary-card">
+        <a
+            href="people.php?status=inactive"
+            class="summary-card <?= $status === 'inactive' ? 'selected' : '' ?>"
+        >
 
             <span>
                 Inativas
@@ -1162,7 +1239,24 @@ $counts =
                 <?= (int) $counts['inactive'] ?>
             </strong>
 
-        </div>
+        </a>
+
+
+        <a
+            href="people.php?status=all"
+            class="summary-card <?= $status === 'all' ? 'selected' : '' ?>"
+        >
+
+            <span>
+                Todas
+            </span>
+
+
+            <strong>
+                <?= (int) $counts['total'] ?>
+            </strong>
+
+        </a>
 
 
     </section>
@@ -1177,6 +1271,16 @@ $counts =
         method="GET"
         class="people-filters"
     >
+
+        <?php if ($status !== 'active'): ?>
+
+            <input
+                type="hidden"
+                name="status"
+                value="<?= $status ?>"
+            >
+
+        <?php endif; ?>
 
 
         <input

@@ -23,6 +23,7 @@ try {
         SELECT id, name, team_id
         FROM people
         WHERE team_id = ?
+          AND active = 1
         ORDER BY name ASC
     ");
 
