@@ -28,7 +28,7 @@ require_once __DIR__ . '/config/security.php';
 
     <link
         rel="stylesheet"
-        href="assets/css/app.css"
+        href="assets/css/app.css?v=<?= filemtime(__DIR__ . '/assets/css/app.css') ?>"
     >
 
 </head>
@@ -206,6 +206,16 @@ require_once __DIR__ . '/config/security.php';
                 </strong>
 
 
+                <textarea
+                    id="purchase-notes"
+                    class="purchase-notes"
+                    rows="2"
+                    maxlength="255"
+                    placeholder="Observação (opcional)"
+                    aria-label="Observação da compra"
+                ></textarea>
+
+
                 <button
                     type="button"
                     id="submit-purchase"
@@ -241,7 +251,8 @@ require_once __DIR__ . '/config/security.php';
     </script>
 
 
-    <script src="assets/js/app.js"></script>
+    <!-- ?v= muda a cada alteração do arquivo: evita versão antiga em cache -->
+    <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . '/assets/js/app.js') ?>"></script>
 
 </body>
 

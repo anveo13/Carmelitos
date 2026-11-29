@@ -28,6 +28,9 @@ const cartTotal =
 const submitPurchase =
     document.getElementById('submit-purchase');
 
+const purchaseNotes =
+    document.getElementById('purchase-notes');
+
 
 let products = [];
 
@@ -479,6 +482,24 @@ function renderProducts(
 
 
 // ========================================
+// TEXTO PARA BUSCA
+// ========================================
+//
+// Minúsculas e sem acentos: "agua" encontra "Água".
+//
+
+function normalizeSearch(text) {
+
+    return String(text || '')
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .trim();
+
+}
+
+
+// ========================================
 // BUSCAR PRODUTOS
 // ========================================
 
@@ -487,18 +508,18 @@ productSearch.addEventListener(
     () => {
 
         const search =
-            productSearch.value
-                .toLowerCase()
-                .trim();
+            normalizeSearch(
+                productSearch.value
+            );
 
 
         const filtered =
             products.filter(
                 product =>
 
-                    product.name
-                        .toLowerCase()
-                        .includes(search)
+                    normalizeSearch(
+                        product.name
+                    ).includes(search)
             );
 
 
@@ -919,7 +940,17 @@ submitPurchase.addEventListener(
                                 */
 
                                 items:
-                                    items
+                                    items,
+
+
+                                /*
+                                |------------------------------------------
+                                | OBSERVAÇÃO (opcional)
+                                |------------------------------------------
+                                */
+
+                                notes:
+                                    purchaseNotes.value.trim()
 
                             })
 
@@ -1001,6 +1032,10 @@ submitPurchase.addEventListener(
 
 
             productSearch.value =
+                '';
+
+
+            purchaseNotes.value =
                 '';
 
 

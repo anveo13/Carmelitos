@@ -1142,8 +1142,15 @@ function formatDate(date) {
     }
 
 
+    // Data e horário da venda: 15/08/2026 14:30
     return parsed.toLocaleDateString(
         'pt-BR'
+    ) + ' ' + parsed.toLocaleTimeString(
+        'pt-BR',
+        {
+            hour: '2-digit',
+            minute: '2-digit'
+        }
     );
 
 }
@@ -1247,10 +1254,19 @@ function renderRecords() {
         records[currentStatus] || [];
 
 
+    // Minúsculas e sem acentos: "joao" encontra "João".
+    const normalizeSearch = text =>
+        String(text || '')
+            .normalize('NFD')
+            .replace(/[̀-ͯ]/g, '')
+            .toLowerCase()
+            .trim();
+
+
     const search =
-        searchInput.value
-            .trim()
-            .toLowerCase();
+        normalizeSearch(
+            searchInput.value
+        );
 
 
     const team =
@@ -1267,9 +1283,9 @@ function renderRecords() {
         item => {
 
             const name =
-                String(
-                    item.name || ''
-                ).toLowerCase();
+                normalizeSearch(
+                    item.name
+                );
 
 
             const itemTeam =

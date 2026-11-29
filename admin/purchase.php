@@ -172,6 +172,24 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
             font-size: 15px;
         }
 
+        /* Observação da compra (opcional) */
+        .purchase-notes {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 14px;
+            border: 1px solid #e1e7e3;
+            border-radius: 11px;
+            color: #4A4033;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+        }
+
+        .purchase-notes:focus {
+            outline: 0;
+            border-color: #02511F;
+        }
+
         .courtesy-toggle {
             display: flex;
             align-items: center;
@@ -1142,6 +1160,29 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 
     <!-- =====================================================
+         OBSERVAÇÃO
+    ====================================================== -->
+
+    <section class="purchase-card">
+
+        <h2>
+            Observação
+        </h2>
+
+        <textarea
+            id="purchaseNotes"
+            class="purchase-notes"
+            rows="2"
+            maxlength="255"
+            placeholder="Opcional. Ex.: vai pagar no domingo, entregar para a mãe..."
+            aria-label="Observação da compra"
+        ></textarea>
+
+    </section>
+
+
+
+    <!-- =====================================================
          STATUS
     ====================================================== -->
 
@@ -1858,10 +1899,19 @@ productSearch.addEventListener(
     'input',
     () => {
 
-        const search =
-            productSearch.value
+        // Minúsculas e sem acentos: "agua" encontra "Água".
+        const normalizeSearch = text =>
+            String(text || '')
+                .normalize('NFD')
+                .replace(/[̀-ͯ]/g, '')
                 .toLowerCase()
                 .trim();
+
+
+        const search =
+            normalizeSearch(
+                productSearch.value
+            );
 
 
         document
@@ -1878,10 +1928,9 @@ productSearch.addEventListener(
                     .forEach(button => {
 
                         const name =
-                            button
-                                .dataset
-                                .name
-                                .toLowerCase();
+                            normalizeSearch(
+                                button.dataset.name
+                            );
 
 
                         const visible =
@@ -2084,6 +2133,12 @@ manualPurchase.addEventListener(
 
                                 manual_amount:
                                     value,
+
+                                notes:
+                                    document
+                                        .getElementById('purchaseNotes')
+                                        .value
+                                        .trim(),
 
                                 csrf_token:
                                     csrfToken
@@ -2589,7 +2644,13 @@ saveButton.addEventListener(
                                             calculation.discount,
 
                                         courtesy:
-                                            purchaseCourtesy.checked
+                                            purchaseCourtesy.checked,
+
+                                        notes:
+                                            document
+                                                .getElementById('purchaseNotes')
+                                                .value
+                                                .trim()
 
                                     })
 

@@ -122,6 +122,41 @@ if ($categoryId) {
 }
 
 
+/*
+|--------------------------------------------------------------------------
+| SITUAÇÃO
+|--------------------------------------------------------------------------
+|
+| all (padrão) | active | inactive
+|
+*/
+
+$status =
+    $_GET['status'] ?? 'all';
+
+if (
+    !in_array(
+        $status,
+        ['all', 'active', 'inactive'],
+        true
+    )
+) {
+    $status = 'all';
+}
+
+if ($status !== 'all') {
+
+    $sql .= "
+        AND p.active = ?
+    ";
+
+    $params[] =
+        $status === 'active'
+            ? 1
+            : 0;
+}
+
+
 $sql .= "
     ORDER BY
         p.active DESC,
@@ -306,6 +341,31 @@ $counts =
             box-shadow:
                 0 3px 12px
                 rgba(16, 54, 30, 0.04);
+        }
+
+
+        /* Os cards filtram a lista pela situação */
+
+        a.summary-card {
+
+            display: block;
+
+            text-decoration: none;
+
+            cursor: pointer;
+        }
+
+
+        a.summary-card:hover,
+        a.summary-card.selected {
+
+            border-color: #02511F;
+        }
+
+
+        a.summary-card.selected {
+
+            background: #E7F6EA;
         }
 
 
@@ -818,20 +878,28 @@ $counts =
     <section class="products-summary">
 
 
-        <div class="summary-card">
+        <!-- Cada card filtra a lista pela situação -->
+
+        <a
+            href="products.php"
+            class="summary-card <?= $status === 'all' ? 'selected' : '' ?>"
+        >
 
             <span>
-                Total
+                Todos
             </span>
 
             <strong>
                 <?= (int) $counts['total'] ?>
             </strong>
 
-        </div>
+        </a>
 
 
-        <div class="summary-card">
+        <a
+            href="products.php?status=active"
+            class="summary-card <?= $status === 'active' ? 'selected' : '' ?>"
+        >
 
             <span>
                 Ativos
@@ -841,10 +909,13 @@ $counts =
                 <?= (int) $counts['active'] ?>
             </strong>
 
-        </div>
+        </a>
 
 
-        <div class="summary-card">
+        <a
+            href="products.php?status=inactive"
+            class="summary-card <?= $status === 'inactive' ? 'selected' : '' ?>"
+        >
 
             <span>
                 Inativos
@@ -854,7 +925,7 @@ $counts =
                 <?= (int) $counts['inactive'] ?>
             </strong>
 
-        </div>
+        </a>
 
 
     </section>
@@ -869,6 +940,16 @@ $counts =
         method="GET"
         class="products-filters"
     >
+
+        <?php if ($status !== 'all'): ?>
+
+            <input
+                type="hidden"
+                name="status"
+                value="<?= $status ?>"
+            >
+
+        <?php endif; ?>
 
 
         <input

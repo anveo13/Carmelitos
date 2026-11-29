@@ -342,7 +342,8 @@ $detailSql = "
         p.total,
         p.status,
         p.created_at,
-        p.paid_at
+        p.paid_at,
+        p.notes
     FROM purchases p
     INNER JOIN people pe
         ON pe.id = p.person_id
@@ -411,7 +412,64 @@ $detailRows =
     );
 
 
+/*
+|--------------------------------------------------------------------------
+| PRODUTOS DE CADA COMPRA
+|--------------------------------------------------------------------------
+|
+| Resumo dos itens ("2× Refrigerante, 1× Coxinha") para
+| aparecer na lista, sem precisar abrir compra por compra.
+|
+*/
+
+$itemsSummary = [];
+
+
+if (count($detailRows) > 0) {
+
+    $purchaseIds =
+        array_map(
+            'intval',
+            array_column($detailRows, 'id')
+        );
+
+
+    $itemsStmt = $pdo->query("
+        SELECT
+            pi.purchase_id,
+            pi.quantity,
+            pi.is_courtesy,
+            pr.name AS product_name
+        FROM purchase_items pi
+        INNER JOIN products pr
+            ON pr.id = pi.product_id
+        WHERE pi.purchase_id IN (" . implode(',', $purchaseIds) . ")
+        ORDER BY
+            pi.purchase_id,
+            pr.name
+    ");
+
+
+    foreach ($itemsStmt as $item) {
+
+        $itemsSummary[(int) $item['purchase_id']][] =
+            (int) $item['quantity'] . '× ' .
+            $item['product_name'] .
+            ($item['is_courtesy'] ? ' (cortesia)' : '');
+
+    }
+
+}
+
+
 foreach ($detailRows as $row) {
+
+    $row['items_summary'] =
+        implode(
+            ', ',
+            $itemsSummary[(int) $row['id']] ?? []
+        );
+
 
     $personId =
         (int) $row['person_id'];
@@ -772,7 +830,24 @@ $counts =
 
 
         .purchase-detail-info {
+            flex: 1;
             min-width: 0;
+        }
+
+
+        /* Produtos e observação da compra, direto na lista */
+        .purchase-detail-items,
+        .purchase-detail-notes {
+            margin-top: 4px;
+            color: #4f5c54;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+
+        .purchase-detail-notes {
+            color: #8a6a1f;
+            font-style: italic;
         }
 
 
@@ -2040,13 +2115,37 @@ $counts =
 
                                         📅
                                         <?= date(
-                                            'd/m/Y',
+                                            'd/m/Y H:i',
                                             strtotime(
                                                 $detail['created_at']
                                             )
                                         ) ?>
 
                                     </div>
+
+
+                                    <?php if ($detail['items_summary'] !== ''): ?>
+
+                                        <div class="purchase-detail-items">
+                                            🛒
+                                            <?= htmlspecialchars(
+                                                $detail['items_summary']
+                                            ) ?>
+                                        </div>
+
+                                    <?php endif; ?>
+
+
+                                    <?php if ($detail['notes'] !== null && $detail['notes'] !== ''): ?>
+
+                                        <div class="purchase-detail-notes">
+                                            📝
+                                            <?= htmlspecialchars(
+                                                $detail['notes']
+                                            ) ?>
+                                        </div>
+
+                                    <?php endif; ?>
 
                                 </div>
 
@@ -2088,7 +2187,7 @@ $counts =
                                     data-purchase-id="<?= (int) $detail['id'] ?>"
                                     data-person-name="<?= htmlspecialchars($purchase['person_name'], ENT_QUOTES, 'UTF-8') ?>"
                                     data-team-name="<?= htmlspecialchars($purchase['team_name'], ENT_QUOTES, 'UTF-8') ?>"
-                                    data-purchase-date="<?= date('d/m/Y', strtotime($detail['created_at'])) ?>"
+                                    data-purchase-date="<?= date('d/m/Y H:i', strtotime($detail['created_at'])) ?>"
                                     data-purchase-total="<?= htmlspecialchars(number_format((float) $detail['total'], 2, ',', '.'), ENT_QUOTES, 'UTF-8') ?>"
                                     data-purchase-status="<?= $detail['status'] === 'paid' ? 'Pago' : 'Pendente' ?>"
                                 >
@@ -2401,10 +2500,19 @@ function loadTeamFilter() {
 
 function filterPurchaseCards() {
 
+    // Minúsculas e sem acentos: "joao" encontra "João".
+    const normalizeSearch = text =>
+        String(text || '')
+            .normalize('NFD')
+            .replace(/[̀-ͯ]/g, '')
+            .toLowerCase()
+            .trim();
+
+
     const search =
-        purchaseNameFilter.value
-            .trim()
-            .toLowerCase();
+        normalizeSearch(
+            purchaseNameFilter.value
+        );
 
 
     const selectedTeam =
@@ -2425,9 +2533,9 @@ function filterPurchaseCards() {
     cards.forEach(card => {
 
         const name =
-            (
-                card.dataset.personName || ''
-            ).toLowerCase();
+            normalizeSearch(
+                card.dataset.personName
+            );
 
 
         const team =

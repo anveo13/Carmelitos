@@ -19,15 +19,30 @@ require_once __DIR__ . '/../config/stock.php';
 | FILTRO
 |--------------------------------------------------------------------------
 |
-| all = todos os produtos
-| low = somente acabando ou esgotados
+| all      = todos os produtos
+| low      = ativos que estão acabando
+| out      = ativos esgotados
+| inactive = produtos inativos
+|
+| "low" e "out" mostram só produtos ativos, para a lista
+| bater com os números dos cards do topo.
 |
 */
 
 $filter =
-    ($_REQUEST['filter'] ?? '') === 'low'
-        ? 'low'
-        : 'all';
+    $_REQUEST['filter'] ?? 'all';
+
+if (
+    !in_array(
+        $filter,
+        ['all', 'low', 'out', 'inactive'],
+        true
+    )
+) {
+
+    $filter = 'all';
+
+}
 
 
 /*
@@ -331,8 +346,19 @@ foreach ($allProducts as $product) {
 
 
     if (
-        $filter === 'low' &&
-        $level === 'ok'
+        in_array($filter, ['low', 'out'], true) &&
+        (
+            !$product['active'] ||
+            $level !== $filter
+        )
+    ) {
+        continue;
+    }
+
+
+    if (
+        $filter === 'inactive' &&
+        $product['active']
     ) {
         continue;
     }
@@ -514,6 +540,31 @@ foreach ($allProducts as $product) {
             font-size: 24px;
 
             color: #123d26;
+        }
+
+
+        /* Cards que filtram a lista */
+
+        a.summary-card {
+
+            display: block;
+
+            text-decoration: none;
+
+            cursor: pointer;
+        }
+
+
+        a.summary-card:hover,
+        a.summary-card.selected {
+
+            border-color: #D94B4B;
+        }
+
+
+        a.summary-card.selected {
+
+            background: #fdf3f3;
         }
 
 
@@ -999,7 +1050,16 @@ foreach ($allProducts as $product) {
         </div>
 
 
-        <div class="summary-card <?= $lowCount > 0 ? 'alert' : '' ?>">
+        <!-- Clicar no card filtra a lista -->
+
+        <a
+            href="stock.php?filter=low"
+            class="
+                summary-card
+                <?= $lowCount > 0 ? 'alert' : '' ?>
+                <?= $filter === 'low' ? 'selected' : '' ?>
+            "
+        >
 
             <span>
                 Acabando
@@ -1009,10 +1069,17 @@ foreach ($allProducts as $product) {
                 <?= $lowCount ?>
             </strong>
 
-        </div>
+        </a>
 
 
-        <div class="summary-card <?= $outCount > 0 ? 'alert' : '' ?>">
+        <a
+            href="stock.php?filter=out"
+            class="
+                summary-card
+                <?= $outCount > 0 ? 'alert' : '' ?>
+                <?= $filter === 'out' ? 'selected' : '' ?>
+            "
+        >
 
             <span>
                 Esgotados
@@ -1022,7 +1089,7 @@ foreach ($allProducts as $product) {
                 <?= $outCount ?>
             </strong>
 
-        </div>
+        </a>
 
 
     </section>
@@ -1072,7 +1139,21 @@ foreach ($allProducts as $product) {
             href="stock.php?filter=low"
             class="stock-filter <?= $filter === 'low' ? 'active' : '' ?>"
         >
-            Acabando / esgotados
+            Acabando
+        </a>
+
+        <a
+            href="stock.php?filter=out"
+            class="stock-filter <?= $filter === 'out' ? 'active' : '' ?>"
+        >
+            Esgotados
+        </a>
+
+        <a
+            href="stock.php?filter=inactive"
+            class="stock-filter <?= $filter === 'inactive' ? 'active' : '' ?>"
+        >
+            Inativos
         </a>
 
         <input
@@ -1097,10 +1178,23 @@ foreach ($allProducts as $product) {
 
             <div class="empty-stock">
 
-                <?= $filter === 'low'
-                    ? 'Nenhum produto acabando. 🎉'
-                    : 'Nenhum produto cadastrado.'
-                ?>
+                <?php if ($filter === 'low'): ?>
+
+                    Nenhum produto acabando. 🎉
+
+                <?php elseif ($filter === 'out'): ?>
+
+                    Nenhum produto esgotado. 🎉
+
+                <?php elseif ($filter === 'inactive'): ?>
+
+                    Nenhum produto inativo.
+
+                <?php else: ?>
+
+                    Nenhum produto cadastrado.
+
+                <?php endif; ?>
 
             </div>
 
@@ -1339,10 +1433,19 @@ document
         'input',
         event => {
 
-            const search =
-                event.target.value
+            // Minúsculas e sem acentos: "agua" encontra "Água".
+            const normalizeSearch = text =>
+                String(text || '')
+                    .normalize('NFD')
+                    .replace(/[̀-ͯ]/g, '')
                     .toLowerCase()
                     .trim();
+
+
+            const search =
+                normalizeSearch(
+                    event.target.value
+                );
 
 
             document
@@ -1350,9 +1453,9 @@ document
                 .forEach(row => {
 
                     row.hidden =
-                        !row.dataset.name
-                            .toLowerCase()
-                            .includes(search);
+                        !normalizeSearch(
+                            row.dataset.name
+                        ).includes(search);
 
                 });
 

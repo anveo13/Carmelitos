@@ -530,6 +530,35 @@ select:focus {
     margin: 8px 0 22px;
 }
 
+/* Observação da compra (opcional) */
+.purchase-notes {
+    width: 100%;
+
+    box-sizing: border-box;
+
+    margin-bottom: 14px;
+
+    padding: 10px 12px;
+
+    border: 0;
+
+    border-radius: 12px;
+
+    background: rgba(255,255,255,0.92);
+
+    color: var(--text);
+
+    font-family: inherit;
+
+    font-size: 15px;
+
+    resize: vertical;
+}
+
+.purchase-notes:focus {
+    outline: 2px solid #FFF3DF;
+}
+
 
 /* ========================================
    BOTÃO

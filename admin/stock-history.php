@@ -18,14 +18,25 @@ require_once __DIR__ . '/../config/stock.php';
 |--------------------------------------------------------------------------
 |
 | restock = somente reabastecimentos
+| initial = somente o estoque inicial de cada produto
 | all     = todos os movimentos
 |
 */
 
 $filter =
-    ($_GET['filter'] ?? '') === 'all'
-        ? 'all'
-        : 'restock';
+    $_GET['filter'] ?? 'restock';
+
+if (
+    !in_array(
+        $filter,
+        ['restock', 'initial', 'all'],
+        true
+    )
+) {
+
+    $filter = 'restock';
+
+}
 
 
 /*
@@ -85,6 +96,15 @@ if ($filter === 'restock') {
 
     $sql .= "
         WHERE m.type = 'restock'
+    ";
+
+}
+
+
+if ($filter === 'initial') {
+
+    $sql .= "
+        WHERE m.type = 'initial'
     ";
 
 }
@@ -567,6 +587,13 @@ $movements =
         </a>
 
         <a
+            href="stock-history.php?filter=initial"
+            class="history-filter <?= $filter === 'initial' ? 'active' : '' ?>"
+        >
+            Estoque inicial
+        </a>
+
+        <a
             href="stock-history.php?filter=all"
             class="history-filter <?= $filter === 'all' ? 'active' : '' ?>"
         >
@@ -588,10 +615,19 @@ $movements =
 
             <div class="empty-history">
 
-                <?= $filter === 'restock'
-                    ? 'Nenhum reabastecimento registrado ainda.'
-                    : 'Nenhum movimento registrado ainda.'
-                ?>
+                <?php if ($filter === 'restock'): ?>
+
+                    Nenhum reabastecimento registrado ainda.
+
+                <?php elseif ($filter === 'initial'): ?>
+
+                    Nenhum estoque inicial registrado ainda.
+
+                <?php else: ?>
+
+                    Nenhum movimento registrado ainda.
+
+                <?php endif; ?>
 
             </div>
 

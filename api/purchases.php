@@ -125,6 +125,31 @@ $paymentMethod = $input['payment_method'] ?? null;
 
 $discountAmount = $input['discount_amount'] ?? 0;
 
+
+/*
+|--------------------------------------------------------------------------
+| OBSERVAÇÃO (opcional, até 255 caracteres)
+|--------------------------------------------------------------------------
+*/
+
+$notes = $input['notes'] ?? '';
+
+$notes =
+    is_string($notes)
+        ? trim($notes)
+        : '';
+
+$notes =
+    function_exists('mb_substr')
+        ? mb_substr($notes, 0, 255)
+        : substr($notes, 0, 255);
+
+if ($notes === '') {
+
+    $notes = null;
+
+}
+
 $purchaseCourtesy =
     filter_var(
         $input['courtesy'] ?? false,
@@ -540,10 +565,12 @@ try {
             status,
             paid_at,
             discount_amount,
-            is_courtesy
+            is_courtesy,
+            notes
         )
         VALUES
         (
+            ?,
             ?,
             ?,
             ?,
@@ -571,7 +598,9 @@ try {
 
         number_format($discountApplied, 2, '.', ''),
 
-        $purchaseCourtesy ? 1 : 0
+        $purchaseCourtesy ? 1 : 0,
+
+        $notes
 
     ]);
 

@@ -1153,7 +1153,7 @@ foreach ($purchases as $purchase) {
                             <strong>
 
                                 <?= date(
-                                    'd/m/Y',
+                                    'd/m/Y H:i',
                                     strtotime(
                                         $purchase[
                                             'created_at'

@@ -413,6 +413,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
 
+                /*
+                | Corrigir o custo das vendas já feitas.
+                |
+                | Cada venda guarda o custo do produto no momento
+                | em que foi feita. Mudar o custo do produto não
+                | altera essas vendas, a não ser que isto seja
+                | pedido no formulário.
+                */
+
+                if (isset($_POST['apply_cost_to_sales'])) {
+
+                    $stmt = $pdo->prepare("
+                        UPDATE purchase_items
+                        SET unit_cost = ?
+                        WHERE product_id = ?
+                    ");
+
+                    $stmt->execute([
+
+                        number_format(
+                            $costPrice,
+                            2,
+                            '.',
+                            ''
+                        ),
+
+                        $submittedId
+
+                    ]);
+
+                }
+
+
                 $pdo->commit();
 
 
@@ -811,6 +844,37 @@ $pageTitle =
             color: #8a948e;
 
             font-size: 11px;
+        }
+
+
+        /* Aplicar o custo às vendas já feitas */
+
+        .form-group label.apply-cost {
+
+            display: flex;
+
+            align-items: center;
+
+            gap: 8px;
+
+            margin:
+                12px 0 0;
+
+            font-weight: 700;
+
+            cursor: pointer;
+        }
+
+
+        .form-group label.apply-cost input {
+
+            width: 18px;
+
+            height: 18px;
+
+            flex-shrink: 0;
+
+            padding: 0;
         }
 
 
@@ -1364,6 +1428,31 @@ $pageTitle =
                     Quanto foi pago por unidade ao fornecedor.
 
                 </div>
+
+
+                <?php if ($isEditing): ?>
+
+                    <label class="apply-cost">
+
+                        <input
+                            type="checkbox"
+                            name="apply_cost_to_sales"
+                            value="1"
+                        >
+
+                        Aplicar este custo também às vendas já feitas
+
+                    </label>
+
+                    <div class="field-help">
+
+                        Cada venda guarda o custo do dia em que foi feita.
+                        Marque para corrigir o custo (e o lucro no relatório)
+                        de todas as vendas anteriores deste produto.
+
+                    </div>
+
+                <?php endif; ?>
 
             </div>
 

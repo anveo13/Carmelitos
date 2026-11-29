@@ -105,6 +105,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 
 /*
 |--------------------------------------------------------------------------
+| ATUALIZAR OBSERVAÇÃO
+|--------------------------------------------------------------------------
+*/
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_notes') {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+    $sessionToken = csrf_token();
+
+    if (!is_string($submittedToken) || !hash_equals($sessionToken, $submittedToken)) {
+        http_response_code(403);
+        exit('Token de segurança inválido. Atualize a página e tente novamente.');
+    }
+
+    $notes = trim((string) ($_POST['notes'] ?? ''));
+    $notes = function_exists('mb_substr')
+        ? mb_substr($notes, 0, 255)
+        : substr($notes, 0, 255);
+
+    $stmt = $pdo->prepare('
+        UPDATE purchases
+        SET notes = ?
+        WHERE id = ?
+        LIMIT 1
+    ');
+    $stmt->execute([
+        $notes === '' ? null : $notes,
+        $purchaseId
+    ]);
+
+    header('Location: purchase-view.php?id=' . $purchaseId . '&notes_saved=1');
+    exit;
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | ATUALIZAR DESCONTO E CORTESIAS
 |--------------------------------------------------------------------------
 */
@@ -249,6 +285,7 @@ $stmt = $pdo->prepare("
         p.status,
         p.created_at,
         p.paid_at,
+        p.notes,
 
         pe.id AS person_id,
         pe.name AS person_name,
@@ -615,6 +652,23 @@ $items =
             border: 1px solid #d9e0dc;
             border-radius: 9px;
             font-size: 15px;
+        }
+
+        .notes-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px 12px;
+            border: 1px solid #d9e0dc;
+            border-radius: 9px;
+            color: #183b28;
+            font-family: inherit;
+            font-size: 15px;
+            resize: vertical;
+        }
+
+        .notes-input:focus {
+            outline: 0;
+            border-color: #02511F;
         }
 
         .adjustment-item {
@@ -1177,6 +1231,49 @@ $items =
 
         <?php endif; ?>
 
+
+    </section>
+
+
+    <!-- =====================================================
+         OBSERVAÇÃO
+    ====================================================== -->
+
+    <section class="items-card">
+
+        <h2 class="items-title">
+            📝 Observação
+        </h2>
+
+        <?php if (isset($_GET['notes_saved'])): ?>
+            <p class="payment-info">Observação salva.</p>
+        <?php endif; ?>
+
+        <form
+            method="POST"
+            action="purchase-view.php?id=<?= (int) $purchase['id'] ?>"
+            class="adjustments-form"
+        >
+            <input type="hidden" name="action" value="update_notes">
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>"
+            >
+
+            <textarea
+                name="notes"
+                class="notes-input"
+                rows="2"
+                maxlength="255"
+                placeholder="Nenhuma observação. Escreva aqui se quiser anotar algo sobre esta compra."
+                aria-label="Observação da compra"
+            ><?= htmlspecialchars((string) $purchase['notes']) ?></textarea>
+
+            <button type="submit" class="adjustment-save">
+                Salvar observação
+            </button>
+        </form>
 
     </section>
 
