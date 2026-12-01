@@ -61,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
                  WHERE purchase_id = ?
                  GROUP BY product_id
              ) pi ON pi.product_id = p.id
-             SET p.stock = p.stock + pi.quantity'
+             SET p.stock = p.stock + pi.quantity
+             WHERE p.deleted_at IS NULL'
         );
         $restoreStock->execute([$purchaseId]);
 

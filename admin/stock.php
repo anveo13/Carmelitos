@@ -108,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT stock
             FROM products
             WHERE id = ?
+              AND deleted_at IS NULL
             LIMIT 1
             FOR UPDATE
         ");
@@ -281,6 +282,8 @@ $stmt = $pdo->query("
         GROUP BY product_id
     ) r
         ON r.product_id = p.id
+
+    WHERE p.deleted_at IS NULL
 
     ORDER BY
         p.active DESC,

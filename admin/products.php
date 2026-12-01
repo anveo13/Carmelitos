@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/stock.php';
 
+require_once __DIR__ . '/../config/security.php';
+
 
 /*
 |--------------------------------------------------------------------------
@@ -82,7 +84,7 @@ $sql = "
     ) sales
         ON sales.product_id = p.id
 
-    WHERE 1 = 1
+    WHERE p.deleted_at IS NULL
 ";
 
 $params = [];
@@ -193,6 +195,8 @@ $countStmt = $pdo->query("
         ) AS inactive
 
     FROM products
+
+    WHERE deleted_at IS NULL
 ");
 
 $counts =
@@ -684,6 +688,64 @@ $counts =
         }
 
 
+        /* Excluir produto */
+
+        .product-actions {
+
+            flex-wrap: wrap;
+        }
+
+
+        .product-action {
+
+            padding:
+                0 8px;
+
+            white-space: nowrap;
+        }
+
+
+        .product-delete-form {
+
+            flex: 1;
+
+            display: flex;
+        }
+
+
+        .product-action.danger {
+
+            background: #fdecec;
+
+            color: #b93a3a;
+        }
+
+
+        .product-action.danger:hover {
+
+            background: #f8d6d6;
+        }
+
+
+        .products-message {
+
+            margin-bottom: 18px;
+
+            padding:
+                12px 15px;
+
+            border-radius: 10px;
+
+            background: #E7F6EA;
+
+            color: #02511F;
+
+            font-size: 14px;
+
+            font-weight: 700;
+        }
+
+
         /* =====================================================
            EMPTY
         ===================================================== */
@@ -868,6 +930,15 @@ $counts =
         </a>
 
     </div>
+
+
+    <?php if (isset($_GET['deleted'])): ?>
+
+        <div class="products-message">
+            ✅ Produto excluído. As vendas já feitas continuam no relatório.
+        </div>
+
+    <?php endif; ?>
 
 
 
@@ -1130,6 +1201,50 @@ $counts =
                             🧾 Quem comprou
                         </a>
 
+                        <form
+                            method="POST"
+                            action="product.php?id=<?= (int) $product['id'] ?>"
+                            class="product-delete-form"
+                            data-product-name="<?= htmlspecialchars(
+                                $product['name'],
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
+                            data-stock="<?= (int) $product['stock'] ?>"
+                            data-sold="<?= (int) $product['sold_quantity'] ?>"
+                        >
+
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="<?= htmlspecialchars(
+                                    csrf_token(),
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="delete"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="id"
+                                value="<?= (int) $product['id'] ?>"
+                            >
+
+                            <button
+                                type="submit"
+                                class="product-action danger"
+                            >
+                                🗑️ Excluir
+                            </button>
+
+                        </form>
+
                     </div>
 
 
@@ -1170,6 +1285,63 @@ $counts =
 
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>
+
+
+<script>
+
+/*
+|--------------------------------------------------------------------------
+| EXCLUIR PRODUTO: CONFIRMAR ANTES
+|--------------------------------------------------------------------------
+*/
+
+document
+    .querySelectorAll('.product-delete-form')
+    .forEach(form => {
+
+        form.addEventListener(
+            'submit',
+            event => {
+
+                const stock =
+                    Number(form.dataset.stock);
+
+                const sold =
+                    Number(form.dataset.sold);
+
+
+                let message =
+                    'Excluir "' + form.dataset.productName + '"?\n\n';
+
+
+                if (stock > 0) {
+
+                    message +=
+                        'As ' + stock +
+                        ' unidade(s) em estoque serão retiradas.\n';
+
+                }
+
+
+                message +=
+                    sold > 0
+                        ? 'As ' + sold +
+                          ' unidade(s) já vendidas continuam no relatório.'
+                        : 'Este produto não teve nenhuma venda.';
+
+
+                if (!confirm(message)) {
+
+                    event.preventDefault();
+
+                }
+
+            }
+        );
+
+    });
+
+</script>
 
 
 </body>

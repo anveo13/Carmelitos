@@ -108,6 +108,8 @@ try {
             ON pi.product_id = p.id
 
         SET p.stock = p.stock + pi.quantity
+
+        WHERE p.deleted_at IS NULL
     ");
 
     $stmt->execute([

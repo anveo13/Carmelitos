@@ -242,6 +242,7 @@ $stmt = $pdo->query("
         p.cost_price,
         p.stock,
         p.active,
+        p.deleted_at,
 
         c.name AS category_name,
 
@@ -1647,6 +1648,16 @@ usort(
                             $level =
                                 stock_level($stock);
 
+                            // Produto excluído: o que sobrou foi retirado do estoque.
+                            $deleted =
+                                $product['deleted_at'] !== null;
+
+                            if ($deleted) {
+
+                                $level = 'ok';
+
+                            }
+
                             ?>
 
                             <tr>
@@ -1663,10 +1674,15 @@ usort(
                                             $product['category_name']
                                         ) ?>
 
-                                        <?= !$product['active']
-                                            ? '· Inativo'
-                                            : ''
-                                        ?>
+                                        <?php if ($deleted): ?>
+
+                                            · Excluído (retirado do estoque)
+
+                                        <?php elseif (!$product['active']): ?>
+
+                                            · Inativo
+
+                                        <?php endif; ?>
 
                                     </div>
 

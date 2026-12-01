@@ -99,6 +99,7 @@ if ($productId) {
         FROM products
 
         WHERE id = ?
+          AND deleted_at IS NULL
 
         LIMIT 1
     ");
@@ -158,6 +159,117 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit(
             'Solicitação inválida.'
         );
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | EXCLUIR PRODUTO
+    |--------------------------------------------------------------------------
+    |
+    | O produto sai das listas e do estoque (o que sobrou
+    | é retirado), mas a linha continua no banco: as vendas
+    | já feitas dele continuam aparecendo nos relatórios.
+    |
+    */
+
+    if (($_POST['action'] ?? '') === 'delete') {
+
+        $deleteId =
+            filter_var(
+                $_POST['id'] ?? null,
+                FILTER_VALIDATE_INT
+            );
+
+
+        try {
+
+            $pdo->beginTransaction();
+
+
+            $stmt = $pdo->prepare("
+                SELECT stock
+                FROM products
+                WHERE id = ?
+                  AND deleted_at IS NULL
+                LIMIT 1
+                FOR UPDATE
+            ");
+
+            $stmt->execute([
+                $deleteId ?: 0
+            ]);
+
+            $remainingStock =
+                $stmt->fetchColumn();
+
+
+            if ($remainingStock === false) {
+
+                $pdo->rollBack();
+
+                header(
+                    'Location: products.php'
+                );
+
+                exit;
+
+            }
+
+
+            $stmt = $pdo->prepare("
+                UPDATE products
+                SET
+                    stock = 0,
+                    active = 0,
+                    deleted_at = NOW()
+                WHERE id = ?
+                LIMIT 1
+            ");
+
+            $stmt->execute([
+                $deleteId
+            ]);
+
+
+            // O que sobrou sai do estoque e fica registrado no histórico.
+            if ((int) $remainingStock !== 0) {
+
+                stock_log_movement(
+                    $pdo,
+                    $deleteId,
+                    'adjustment',
+                    -1 * (int) $remainingStock
+                );
+
+            }
+
+
+            $pdo->commit();
+
+        } catch (Throwable $exception) {
+
+            if ($pdo->inTransaction()) {
+
+                $pdo->rollBack();
+
+            }
+
+            http_response_code(500);
+
+            exit(
+                'Não foi possível excluir o produto. Nada foi alterado.'
+            );
+
+        }
+
+
+        header(
+            'Location: products.php?deleted=1'
+        );
+
+        exit;
 
     }
 
@@ -364,6 +476,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         active = ?
 
                     WHERE id = ?
+                      AND deleted_at IS NULL
 
                     LIMIT 1
                 ");
@@ -844,6 +957,80 @@ $pageTitle =
             color: #8a948e;
 
             font-size: 11px;
+        }
+
+
+        /* Excluir produto */
+
+        .delete-product {
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content:
+                space-between;
+
+            gap: 15px;
+
+            margin-top: 22px;
+
+            padding-top: 20px;
+
+            border-top:
+                1px solid #edf0ee;
+        }
+
+
+        .delete-product strong {
+
+            display: block;
+
+            color: #b93a3a;
+
+            font-size: 14px;
+        }
+
+
+        .delete-product span {
+
+            color: #8a948e;
+
+            font-size: 12px;
+        }
+
+
+        .delete-product button {
+
+            flex-shrink: 0;
+
+            min-height: 44px;
+
+            padding:
+                0 16px;
+
+            border:
+                1px solid #D94B4B;
+
+            border-radius: 10px;
+
+            background: white;
+
+            color: #b93a3a;
+
+            font-size: 14px;
+
+            font-weight: 800;
+
+            cursor: pointer;
+        }
+
+
+        .delete-product button:hover {
+
+            background: #D94B4B;
+
+            color: white;
         }
 
 
@@ -1578,6 +1765,64 @@ $pageTitle =
 
 
         </form>
+
+
+        <!-- =================================================
+             EXCLUIR
+        ================================================== -->
+
+        <?php if ($isEditing): ?>
+
+            <form
+                method="POST"
+                class="delete-product"
+                onsubmit="return confirm(
+                    'Excluir este produto?\n\n' +
+                    'Ele sai das listas e do estoque. ' +
+                    'As vendas já feitas continuam no relatório.'
+                );"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?= htmlspecialchars(
+                        csrf_token()
+                    ) ?>"
+                >
+
+                <input
+                    type="hidden"
+                    name="action"
+                    value="delete"
+                >
+
+                <input
+                    type="hidden"
+                    name="id"
+                    value="<?= (int) $product['id'] ?>"
+                >
+
+                <div>
+
+                    <strong>
+                        Excluir produto
+                    </strong>
+
+                    <span>
+                        Sai das listas e do estoque.
+                        As vendas já feitas continuam no relatório.
+                    </span>
+
+                </div>
+
+                <button type="submit">
+                    🗑️ Excluir
+                </button>
+
+            </form>
+
+        <?php endif; ?>
 
 
     </section>
