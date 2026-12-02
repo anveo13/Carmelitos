@@ -9,6 +9,7 @@ if (!isset($_SESSION['admin_id'])) {
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
+require_once __DIR__ . '/../config/payments.php';
 
 $stats = require __DIR__ . '/data.php';
 
@@ -73,6 +74,96 @@ ksort($teams);
 
 
     <style>
+
+        /* =========================================================
+           PAGAMENTOS POR FORMA
+        ========================================================= */
+
+        .payment-methods {
+
+            margin-bottom: 35px;
+        }
+
+
+        .payment-methods h2 {
+
+            margin-bottom: 12px;
+
+            font-size: 16px;
+
+            color: #123b25;
+        }
+
+
+        .payment-methods-list {
+
+            display: grid;
+
+            grid-template-columns:
+                repeat(
+                    auto-fit,
+                    minmax(140px, 1fr)
+                );
+
+            gap: 12px;
+        }
+
+
+        .payment-method-card {
+
+            display: block;
+
+            padding: 15px;
+
+            border:
+                1px solid #e6ebe8;
+
+            border-radius: 14px;
+
+            background: #fff;
+
+            text-decoration: none;
+
+            transition:
+                transform 0.15s ease,
+                box-shadow 0.15s ease;
+        }
+
+
+        .payment-method-card:hover {
+
+            transform:
+                translateY(-2px);
+
+            box-shadow:
+                0 6px 18px
+                rgba(0, 0, 0, 0.07);
+        }
+
+
+        .payment-method-card span {
+
+            display: block;
+
+            margin-bottom: 5px;
+
+            color: #7a857f;
+
+            font-size: 13px;
+        }
+
+
+        .payment-method-card strong {
+
+            display: block;
+
+            color: #123b25;
+
+            font-size: 18px;
+
+            white-space: nowrap;
+        }
+
 
         /* =========================================================
            CONTROLES
@@ -862,6 +953,86 @@ ksort($teams);
 
         </div>
 
+
+    </section>
+
+
+
+    <!-- =========================================================
+         PAGAMENTOS POR FORMA
+    ========================================================== -->
+
+    <section class="payment-methods">
+
+        <h2>
+            Pago em cada forma de pagamento
+        </h2>
+
+        <div class="payment-methods-list">
+
+            <?php foreach (PAYMENT_METHODS as $method => $label): ?>
+
+                <a
+                    href="payments.php?method=<?= $method ?>"
+                    class="payment-method-card"
+                    title="Ver quem pagou"
+                >
+
+                    <span>
+                        <?= htmlspecialchars($label) ?>
+                    </span>
+
+                    <strong>
+
+                        R$
+
+                        <?= number_format(
+                            (float) (
+                                $stats['pagamentos_por_forma'][$method]
+                                ?? 0
+                            ),
+                            2,
+                            ',',
+                            '.'
+                        ) ?>
+
+                    </strong>
+
+                </a>
+
+            <?php endforeach; ?>
+
+
+            <?php if ($stats['pago_sem_forma'] > 0): ?>
+
+                <a
+                    href="payments.php?method=none"
+                    class="payment-method-card"
+                    title="Ver quem pagou"
+                >
+
+                    <span>
+                        Não informada
+                    </span>
+
+                    <strong>
+
+                        R$
+
+                        <?= number_format(
+                            $stats['pago_sem_forma'],
+                            2,
+                            ',',
+                            '.'
+                        ) ?>
+
+                    </strong>
+
+                </a>
+
+            <?php endif; ?>
+
+        </div>
 
     </section>
 

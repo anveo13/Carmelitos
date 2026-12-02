@@ -1134,6 +1134,7 @@ usort(
             <p>
                 Quanto entrou em cada forma de pagamento
                 e quanto foi cobrado de juros.
+                Clique na forma para ver quem pagou.
             </p>
 
 
@@ -1171,7 +1172,11 @@ usort(
                             <tr>
 
                                 <td>
-                                    <?= htmlspecialchars($label) ?>
+                                    <a
+                                        href="payments.php?method=<?= $method ?>"
+                                        class="buyers-link"
+                                        title="Ver quem pagou"
+                                    ><?= htmlspecialchars($label) ?></a>
                                 </td>
 
                                 <td class="number">
@@ -1205,7 +1210,11 @@ usort(
 
                                 <td>
 
-                                    Não informada
+                                    <a
+                                        href="payments.php?method=none"
+                                        class="buyers-link"
+                                        title="Ver quem pagou"
+                                    >Não informada</a>
 
                                     <div class="muted">
                                         <?= (int) $paidWithoutMethod['purchases'] ?>

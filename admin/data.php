@@ -227,6 +227,42 @@ $naoUtilizados =
 
 /*
 |--------------------------------------------------------------------------
+| PAGAMENTOS POR FORMA
+|--------------------------------------------------------------------------
+|
+| Total recebido em cada forma de pagamento,
+| com juros e gorjetas.
+|
+*/
+
+$stmt = $pdo->query("
+    SELECT
+        method,
+        SUM(total) AS total
+    FROM purchase_payments
+    GROUP BY method
+");
+
+$pagamentosPorForma =
+    $stmt->fetchAll(
+        PDO::FETCH_KEY_PAIR
+    );
+
+
+// Compras pagas antes do registro da forma de pagamento.
+$stmt = $pdo->query("
+    SELECT COALESCE(SUM(total), 0)
+    FROM purchases
+    WHERE status = 'paid'
+      AND payment_id IS NULL
+");
+
+$pagoSemForma =
+    (float) $stmt->fetchColumn();
+
+
+/*
+|--------------------------------------------------------------------------
 | RETORNO
 |--------------------------------------------------------------------------
 */
@@ -253,5 +289,11 @@ return [
 
     'nao_utilizados' =>
         $naoUtilizados,
+
+    'pagamentos_por_forma' =>
+        $pagamentosPorForma,
+
+    'pago_sem_forma' =>
+        $pagoSemForma,
 
 ];
