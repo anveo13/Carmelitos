@@ -340,12 +340,15 @@ $detailSql = "
         p.status,
         p.created_at,
         p.paid_at,
-        p.notes
+        p.notes,
+        seller.name AS created_by_name
     FROM purchases p
     INNER JOIN people pe
         ON pe.id = p.person_id
     INNER JOIN teams t
         ON t.id = pe.team_id
+    LEFT JOIN accounts seller
+        ON seller.id = p.created_by
 ";
 
 
@@ -2117,6 +2120,15 @@ $counts =
                                                 $detail['created_at']
                                             )
                                         ) ?>
+
+                                        <?php if ($detail['created_by_name'] !== null): ?>
+
+                                            · por
+                                            <?= htmlspecialchars(
+                                                $detail['created_by_name']
+                                            ) ?>
+
+                                        <?php endif; ?>
 
                                     </div>
 

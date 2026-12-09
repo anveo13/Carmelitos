@@ -1,8 +1,9 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapa 1 em construção (iniciada em 09/12/2026).
+**Situação:** Etapa 1 concluída em 09/12/2026. Próxima: Etapa 2 (igrejas, encontros e
+mercados), ainda não iniciada.
 
-Andamento da Etapa 1:
+O que a Etapa 1 entregou:
 - [x] 1. Contas e login — tabela `accounts`, `config/auth.php` (ponto único de login e
       permissão), login por WhatsApp ou usuário antigo, todas as telas de `admin/` só para
       administrador, venda e APIs só para quem está logado.
@@ -13,8 +14,13 @@ Andamento da Etapa 1:
       paga"), `vendedor/vendas.php`, `vendedor/devedores.php`, `vendedor/total.php` e
       `api/person-payment.php`. Regra das pastas: `admin/` = só administrador;
       `vendedor/` e a raiz = qualquer conta logada. Vendedor não lança valor manual.
-- [ ] 4. "Vendido por Fulano": `created_by` já é gravado em compras, pagamentos e
-      movimentos de estoque; falta mostrar nas telas do admin e no relatório.
+- [x] 4. "Vendido por Fulano": `created_by` gravado em compras, pagamentos e movimentos de
+      estoque; aparece na tela da compra, na lista de compras, no histórico do estoque e
+      no bloco "Vendas por vendedor" do relatório. Desconto e cortesia ainda não guardam
+      quem fez (só o administrador faz).
+
+Ficou para as próximas etapas: convite por link e redefinição de senha (Etapa 6), perfil
+para a própria pessoa trocar WhatsApp e senha (Etapa 6).
 
 Nesta etapa o papel fica em `accounts.role`; na Etapa 2 vira vínculo por mercado
 (`memberships`).

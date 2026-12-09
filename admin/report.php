@@ -196,6 +196,131 @@ $paidWithoutMethod =
 
 /*
 |--------------------------------------------------------------------------
+| VENDAS POR VENDEDOR
+|--------------------------------------------------------------------------
+|
+| Quem lançou as compras e quem recebeu os pagamentos.
+| Registros antigos, de antes das contas, ficam como
+| "Não informado".
+|
+*/
+
+$sellers = [];
+
+$sellerRow = function (?string $name) {
+
+    return [
+        'name' => $name ?? 'Não informado',
+        'purchases' => 0,
+        'sold' => 0,
+        'payments' => 0,
+        'received' => 0
+    ];
+
+};
+
+
+$stmt = $pdo->query("
+    SELECT
+
+        a.id,
+
+        a.name,
+
+        COUNT(*) AS purchases,
+
+        SUM(p.total) AS sold
+
+    FROM purchases p
+
+    LEFT JOIN accounts a
+        ON a.id = p.created_by
+
+    GROUP BY
+        a.id,
+        a.name
+");
+
+foreach ($stmt as $row) {
+
+    $key = (int) $row['id'];
+
+    $sellers[$key] = $sellerRow($row['name']);
+
+    $sellers[$key]['purchases'] = (int) $row['purchases'];
+
+    $sellers[$key]['sold'] = (float) $row['sold'];
+
+}
+
+
+$stmt = $pdo->query("
+    SELECT
+
+        a.id,
+
+        a.name,
+
+        COUNT(*) AS payments,
+
+        SUM(pp.total) AS received
+
+    FROM purchase_payments pp
+
+    LEFT JOIN accounts a
+        ON a.id = pp.created_by
+
+    GROUP BY
+        a.id,
+        a.name
+");
+
+foreach ($stmt as $row) {
+
+    $key = (int) $row['id'];
+
+    if (!isset($sellers[$key])) {
+
+        $sellers[$key] = $sellerRow($row['name']);
+
+    }
+
+    $sellers[$key]['payments'] = (int) $row['payments'];
+
+    $sellers[$key]['received'] = (float) $row['received'];
+
+}
+
+
+// Quem vendeu mais primeiro; "Não informado" (chave 0) por último.
+uksort(
+    $sellers,
+    function ($a, $b) use ($sellers) {
+
+        if ($a === 0 || $b === 0) {
+
+            return $a === 0 ? 1 : -1;
+
+        }
+
+        return $sellers[$b]['sold'] <=> $sellers[$a]['sold'];
+
+    }
+);
+
+
+// Só mostra o bloco quando já existe algum registro com vendedor.
+$hasSellers =
+    count(
+        array_diff(
+            array_keys($sellers),
+            [0]
+        )
+    ) > 0;
+
+
+/*
+|--------------------------------------------------------------------------
 | VENDAS POR DIA
 |--------------------------------------------------------------------------
 */
@@ -1276,6 +1401,84 @@ usort(
                         </tr>
 
                     </tfoot>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    <?php endif; ?>
+
+
+
+    <!-- =====================================================
+         VENDEDORES
+    ====================================================== -->
+
+    <?php if ($hasSellers): ?>
+
+        <section class="report-section">
+
+            <h2>
+                Vendas por vendedor
+            </h2>
+
+            <p>
+                Quem lançou as compras e quem recebeu os pagamentos.
+                O recebido inclui juros e gorjetas.
+            </p>
+
+
+            <div class="table-wrapper">
+
+                <table class="report-table">
+
+                    <thead>
+
+                        <tr>
+                            <th>Vendedor</th>
+                            <th class="number">Compras lançadas</th>
+                            <th class="number">Valor vendido</th>
+                            <th class="number">Pagamentos recebidos</th>
+                            <th class="number">Valor recebido</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        <?php foreach ($sellers as $seller): ?>
+
+                            <tr>
+
+                                <td>
+                                    <?= htmlspecialchars(
+                                        $seller['name']
+                                    ) ?>
+                                </td>
+
+                                <td class="number">
+                                    <?= $seller['purchases'] ?>
+                                </td>
+
+                                <td class="number">
+                                    <?= money($seller['sold']) ?>
+                                </td>
+
+                                <td class="number">
+                                    <?= $seller['payments'] ?>
+                                </td>
+
+                                <td class="number">
+                                    <?= money($seller['received']) ?>
+                                </td>
+
+                            </tr>
+
+                        <?php endforeach; ?>
+
+                    </tbody>
 
                 </table>
 

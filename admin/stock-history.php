@@ -77,7 +77,9 @@ $sql = "
 
         p.name AS product_name,
 
-        c.name AS category_name
+        c.name AS category_name,
+
+        a.name AS account_name
 
     FROM stock_movements m
 
@@ -86,6 +88,9 @@ $sql = "
 
     INNER JOIN categories c
         ON c.id = p.category_id
+
+    LEFT JOIN accounts a
+        ON a.id = m.created_by
 ";
 
 
@@ -640,6 +645,7 @@ $movements =
                         <th>Tipo</th>
                         <th class="number">Qtd.</th>
                         <th class="number">Ficou com</th>
+                        <th>Quem fez</th>
                     </tr>
 
                 </thead>
@@ -696,6 +702,13 @@ $movements =
 
                             <td class="number">
                                 <?= (int) $movement['stock_after'] ?>
+                            </td>
+
+                            <td class="muted">
+                                <?= $movement['account_name'] !== null
+                                    ? htmlspecialchars($movement['account_name'])
+                                    : '—'
+                                ?>
                             </td>
 
                         </tr>

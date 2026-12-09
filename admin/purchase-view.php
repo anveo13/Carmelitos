@@ -298,6 +298,10 @@ $stmt = $pdo->prepare("
         pay.tip_amount AS payment_tip_amount,
         pay.total AS payment_total,
 
+        seller.name AS created_by_name,
+
+        receiver.name AS paid_by_name,
+
         (
             SELECT COUNT(*)
             FROM purchases other
@@ -314,6 +318,13 @@ $stmt = $pdo->prepare("
 
     LEFT JOIN purchase_payments pay
         ON pay.id = p.payment_id
+
+    -- Quem lançou a venda e quem recebeu o pagamento.
+    LEFT JOIN accounts seller
+        ON seller.id = p.created_by
+
+    LEFT JOIN accounts receiver
+        ON receiver.id = pay.created_by
 
     WHERE p.id = ?
 
@@ -1125,6 +1136,24 @@ $items =
                         $purchase['created_at']
                     )
                 ) ?>
+
+                <?php if ($purchase['created_by_name'] !== null): ?>
+
+                    · vendido por
+                    <strong><?= htmlspecialchars(
+                        $purchase['created_by_name']
+                    ) ?></strong>
+
+                <?php endif; ?>
+
+                <?php if ($purchase['paid_by_name'] !== null): ?>
+
+                    · pagamento recebido por
+                    <strong><?= htmlspecialchars(
+                        $purchase['paid_by_name']
+                    ) ?></strong>
+
+                <?php endif; ?>
 
             </p>
 
