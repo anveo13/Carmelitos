@@ -180,7 +180,7 @@ if (
     >
 
     <title>
-        Login | Carmelito's
+        Entrar | Carmelito's
     </title>
 
     <link
@@ -189,31 +189,307 @@ if (
         href="../assets/images/logo.png"
     >
 
+    <style>
+
+        /* =====================================================
+           PAGE
+        ===================================================== */
+
+        * {
+
+            box-sizing: border-box;
+        }
+
+
+        body {
+
+            margin: 0;
+
+            min-height: 100vh;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            padding: 20px;
+
+            background:
+                linear-gradient(
+                    160deg,
+                    #02511F 0%,
+                    #0a7a35 100%
+                );
+
+            font-family:
+                system-ui,
+                -apple-system,
+                'Segoe UI',
+                Roboto,
+                Arial,
+                sans-serif;
+
+            color: #183b28;
+        }
+
+
+        /* =====================================================
+           CARD
+        ===================================================== */
+
+        .login-card {
+
+            width:
+                min(100%, 400px);
+
+            padding:
+                34px 28px 28px;
+
+            border-radius: 20px;
+
+            background: white;
+
+            box-shadow:
+                0 22px 60px
+                rgba(0, 0, 0, 0.25);
+        }
+
+
+        .login-logo {
+
+            display: block;
+
+            width: 110px;
+
+            height: 110px;
+
+            margin:
+                0 auto 14px;
+
+            object-fit: contain;
+        }
+
+
+        .login-card h1 {
+
+            margin: 0;
+
+            text-align: center;
+
+            font-size: 24px;
+
+            color: #123d26;
+        }
+
+
+        .login-subtitle {
+
+            margin:
+                6px 0 24px;
+
+            text-align: center;
+
+            color: #708078;
+
+            font-size: 14px;
+        }
+
+
+        /* =====================================================
+           FORM
+        ===================================================== */
+
+        .form-group {
+
+            margin-bottom: 16px;
+        }
+
+
+        .form-group label {
+
+            display: block;
+
+            margin-bottom: 7px;
+
+            font-size: 13px;
+
+            font-weight: 800;
+        }
+
+
+        .form-group input {
+
+            width: 100%;
+
+            height: 50px;
+
+            padding:
+                0 14px;
+
+            border:
+                1px solid #dce3df;
+
+            border-radius: 10px;
+
+            background: white;
+
+            color: #183b28;
+
+            /* 16px evita o zoom automático no iPhone */
+            font-size: 16px;
+
+            outline: none;
+        }
+
+
+        .form-group input:focus {
+
+            border-color: #087A3D;
+
+            box-shadow:
+                0 0 0 3px
+                rgba(8, 122, 61, 0.1);
+        }
+
+
+        .password-field {
+
+            position: relative;
+        }
+
+
+        .password-field input {
+
+            padding-right: 78px;
+        }
+
+
+        .password-toggle {
+
+            position: absolute;
+
+            top: 0;
+
+            right: 0;
+
+            height: 50px;
+
+            padding:
+                0 14px;
+
+            border: 0;
+
+            background: transparent;
+
+            color: #02511F;
+
+            font-size: 12px;
+
+            font-weight: 800;
+
+            cursor: pointer;
+        }
+
+
+        .login-error {
+
+            margin-bottom: 18px;
+
+            padding:
+                12px 14px;
+
+            border-radius: 10px;
+
+            background: #fff0ed;
+
+            color: #a63f22;
+
+            font-size: 13px;
+
+            font-weight: 600;
+        }
+
+
+        .login-button {
+
+            width: 100%;
+
+            min-height: 52px;
+
+            margin-top: 6px;
+
+            border: 0;
+
+            border-radius: 11px;
+
+            background: #02511F;
+
+            color: white;
+
+            font-size: 15px;
+
+            font-weight: 800;
+
+            cursor: pointer;
+        }
+
+
+        .login-button:hover {
+
+            background: #036b29;
+        }
+
+
+        .login-help {
+
+            margin:
+                18px 0 0;
+
+            text-align: center;
+
+            color: #8a948e;
+
+            font-size: 12px;
+        }
+
+    </style>
+
 </head>
 
 
 <body>
 
 
+<main class="login-card">
+
+
+    <img
+        src="../assets/images/logo.png"
+        alt="Carmelito's"
+        class="login-logo"
+    >
+
+
     <h1>
-        🛒 Carmelito's
+        Carmelito's
     </h1>
 
-
-    <h2>
-        Entrar
-    </h2>
+    <p class="login-subtitle">
+        Entre para vender e acompanhar o mercado.
+    </p>
 
 
     <?php if ($erro): ?>
 
-        <p style="color: red;">
+        <div class="login-error">
 
+            ⚠️
             <?= htmlspecialchars(
                 $erro
             ) ?>
 
-        </p>
+        </div>
 
     <?php endif; ?>
 
@@ -224,67 +500,119 @@ if (
     >
 
 
-        <div>
+        <div class="form-group">
 
-            <label
-                for="username"
-            >
-
-                WhatsApp (com DDD) ou usuário
-
+            <label for="username">
+                WhatsApp ou usuário
             </label>
-
 
             <input
                 type="text"
-                placeholder="(61) 99999-8888"
                 id="username"
                 name="username"
+                value="<?= htmlspecialchars(
+                    $_POST['username'] ?? ''
+                ) ?>"
+                placeholder="(61) 99999-8888"
                 autocomplete="username"
                 required
+                <?= $erro
+                    ? ''
+                    : 'autofocus'
+                ?>
             >
 
         </div>
 
 
-        <br>
+        <div class="form-group">
 
-
-        <div>
-
-            <label
-                for="password"
-            >
-
+            <label for="password">
                 Senha
-
             </label>
 
+            <div class="password-field">
 
-            <input
-                type="password"
-                id="password"
-                name="password"
-                autocomplete="current-password"
-                required
-            >
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    autocomplete="current-password"
+                    required
+                    <?= $erro
+                        ? 'autofocus'
+                        : ''
+                    ?>
+                >
+
+                <button
+                    type="button"
+                    class="password-toggle"
+                    id="passwordToggle"
+                >
+                    Mostrar
+                </button>
+
+            </div>
 
         </div>
-
-
-        <br>
 
 
         <button
             type="submit"
+            class="login-button"
         >
-
             Entrar
-
         </button>
 
 
     </form>
+
+
+    <p class="login-help">
+        Esqueceu a senha? Fale com o administrador do mercado.
+    </p>
+
+
+</main>
+
+
+<script>
+
+/*
+|--------------------------------------------------------------------------
+| MOSTRAR / OCULTAR SENHA
+|--------------------------------------------------------------------------
+*/
+
+const passwordInput =
+    document.getElementById('password');
+
+const passwordToggle =
+    document.getElementById('passwordToggle');
+
+
+passwordToggle.addEventListener(
+    'click',
+    () => {
+
+        const hidden =
+            passwordInput.type === 'password';
+
+        passwordInput.type =
+            hidden
+                ? 'text'
+                : 'password';
+
+        passwordToggle.textContent =
+            hidden
+                ? 'Ocultar'
+                : 'Mostrar';
+
+    }
+);
+
+</script>
 
 
 </body>

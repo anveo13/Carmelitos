@@ -185,17 +185,14 @@ function auth_format_whatsapp(
 
 function auth_account(): ?array
 {
-    global $pdo;
-
-    static $account = false;
+    global $pdo, $authAccountCache;
 
 
-    if ($account !== false) {
-        return $account;
+    // Já buscada nesta página (auth_login() limpa para buscar de novo).
+    if (is_array($authAccountCache)) {
+        return $authAccountCache;
     }
 
-
-    $account = null;
 
     if (empty($_SESSION['account_id'])) {
         return null;
@@ -231,6 +228,8 @@ function auth_account(): ?array
 
     }
 
+
+    $authAccountCache = $account;
 
     return $account;
 }
@@ -289,9 +288,13 @@ function auth_login(
     int $accountId
 ): void {
 
+    global $authAccountCache;
+
     session_regenerate_id(true);
 
     $_SESSION['account_id'] = $accountId;
+
+    $authAccountCache = null;
 }
 
 

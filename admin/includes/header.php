@@ -201,6 +201,25 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         </a>
 
 
+        <a
+            href="accounts.php"
+            class="<?= in_array(
+                $currentPage,
+                [
+                    'accounts.php',
+                    'account.php'
+                ],
+                true
+            )
+                ? 'active'
+                : '' ?>"
+        >
+
+            👤 Usuários
+
+        </a>
+
+
     </nav>
 
 

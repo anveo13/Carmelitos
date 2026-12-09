@@ -6,7 +6,9 @@ Andamento da Etapa 1:
 - [x] 1. Contas e login — tabela `accounts`, `config/auth.php` (ponto único de login e
       permissão), login por WhatsApp ou usuário antigo, todas as telas de `admin/` só para
       administrador, venda e APIs só para quem está logado.
-- [ ] 2. Tela "Equipe" (criar vendedor/admin, trocar senha, desativar).
+- [x] 2. Tela "Usuários" (`admin/accounts.php` e `admin/account.php`): criar vendedor/admin,
+      trocar senha, desativar. Chama "Usuários" e não "Equipe" para não confundir com as
+      equipes de quem compra.
 - [ ] 3. Tela do vendedor (Vender · Minhas vendas · Quem deve / receber · Total do mercado).
 - [ ] 4. "Vendido por Fulano" (`created_by` já existe no banco; falta gravar e mostrar).
 
