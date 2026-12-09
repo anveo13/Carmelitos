@@ -1,0 +1,237 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| MENU DO VENDEDOR
+|--------------------------------------------------------------------------
+|
+| Usado na tela de venda (raiz) e nas telas de vendedor/.
+|
+| Antes de incluir, a página define qual item está ativo:
+|
+|   $sellerNavActive = 'sell' | 'sales' | 'debts' | 'total';
+|
+*/
+
+require_once __DIR__ . '/../../config/auth.php';
+
+$sellerNavAccount = require_login();
+
+$sellerNavActive = $sellerNavActive ?? '';
+
+$sellerNavItems = [
+
+    'sell' => [
+        'label' => '🛒 Vender',
+        'url' => auth_url('index.php')
+    ],
+
+    'sales' => [
+        'label' => '🧾 Minhas vendas',
+        'url' => auth_url('vendedor/vendas.php')
+    ],
+
+    'debts' => [
+        'label' => '💰 Quem deve',
+        'url' => auth_url('vendedor/devedores.php')
+    ],
+
+    'total' => [
+        'label' => '📊 Total',
+        'url' => auth_url('vendedor/total.php')
+    ]
+
+];
+
+?>
+
+<style>
+
+    .seller-nav {
+
+        position: sticky;
+
+        top: 0;
+
+        z-index: 100;
+
+        display: flex;
+
+        align-items: center;
+
+        gap: 12px;
+
+        padding:
+            8px 14px;
+
+        background: #fff;
+
+        border-bottom:
+            1px solid #e6e0d6;
+
+        box-shadow:
+            0 2px 10px
+            rgba(74, 64, 51, 0.08);
+
+        font-family:
+            Arial,
+            Helvetica,
+            sans-serif;
+    }
+
+
+    .seller-nav-links {
+
+        flex: 1;
+
+        display: flex;
+
+        gap: 6px;
+
+        overflow-x: auto;
+
+        scrollbar-width: none;
+    }
+
+
+    .seller-nav-links::-webkit-scrollbar {
+
+        display: none;
+    }
+
+
+    .seller-nav-links a {
+
+        flex-shrink: 0;
+
+        padding:
+            10px 13px;
+
+        border-radius: 10px;
+
+        color: #4A4033;
+
+        font-size: 14px;
+
+        font-weight: 700;
+
+        text-decoration: none;
+
+        white-space: nowrap;
+    }
+
+
+    .seller-nav-links a.active {
+
+        background: #E69C2F;
+
+        color: #fff;
+    }
+
+
+    .seller-nav-links a.seller-nav-admin {
+
+        background: #E7F6EA;
+
+        color: #02511F;
+    }
+
+
+    .seller-nav-user {
+
+        flex-shrink: 0;
+
+        display: flex;
+
+        align-items: center;
+
+        gap: 10px;
+
+        color: #7a6f60;
+
+        font-size: 13px;
+    }
+
+
+    .seller-nav-user a {
+
+        color: #b34b00;
+
+        font-weight: 800;
+
+        text-decoration: none;
+    }
+
+
+    @media (max-width: 600px) {
+
+        .seller-nav-name {
+
+            display: none;
+        }
+
+    }
+
+</style>
+
+
+<nav class="seller-nav">
+
+    <div class="seller-nav-links">
+
+        <?php foreach ($sellerNavItems as $key => $item): ?>
+
+            <a
+                href="<?= htmlspecialchars($item['url']) ?>"
+                class="<?= $sellerNavActive === $key
+                    ? 'active'
+                    : ''
+                ?>"
+            >
+                <?= $item['label'] ?>
+            </a>
+
+        <?php endforeach; ?>
+
+        <?php if ($sellerNavAccount['role'] === 'admin'): ?>
+
+            <a
+                href="<?= htmlspecialchars(auth_url('admin/index.php')) ?>"
+                class="seller-nav-admin"
+            >
+                ⚙️ Painel do admin
+            </a>
+
+        <?php endif; ?>
+
+    </div>
+
+
+    <div class="seller-nav-user">
+
+        <span class="seller-nav-name">
+            <?= htmlspecialchars(
+                $sellerNavAccount['name']
+            ) ?>
+        </span>
+
+        <a href="<?= htmlspecialchars(auth_url('admin/logout.php')) ?>">
+            Sair
+        </a>
+
+    </div>
+
+</nav>
+
+
+<script>
+
+// No celular, deixa o item ativo visível no menu.
+document
+    .querySelector('.seller-nav-links a.active')
+    ?.scrollIntoView({
+        block: 'nearest',
+        inline: 'center'
+    });
+
+</script>

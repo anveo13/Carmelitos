@@ -1,0 +1,405 @@
+/* ========================================
+   TELAS DO VENDEDOR
+   (Minhas vendas, Quem deve, Total)
+======================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+
+    background: #F7F8F7;
+
+    color: #4A4033;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+}
+
+
+/* ========================================
+   PÁGINA
+======================================== */
+
+.seller-page {
+    width: min(820px, calc(100% - 24px));
+
+    margin: 0 auto;
+
+    padding: 22px 0 60px;
+}
+
+.seller-heading h1 {
+    margin: 0;
+
+    font-size: 25px;
+}
+
+.seller-heading p {
+    margin: 6px 0 18px;
+
+    color: #7a6f60;
+
+    font-size: 14px;
+}
+
+
+/* ========================================
+   RESUMO
+======================================== */
+
+.seller-summary {
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(150px, 1fr));
+
+    gap: 10px;
+
+    margin-bottom: 18px;
+}
+
+.seller-summary-card {
+    padding: 15px;
+
+    border: 1px solid #e6e0d6;
+
+    border-radius: 14px;
+
+    background: #fff;
+}
+
+.seller-summary-card span {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: #7a6f60;
+
+    font-size: 13px;
+}
+
+.seller-summary-card strong {
+    display: block;
+
+    font-size: 21px;
+
+    white-space: nowrap;
+}
+
+.seller-summary-card small {
+    display: block;
+
+    margin-top: 4px;
+
+    color: #7a6f60;
+
+    font-size: 12px;
+}
+
+.seller-section-title {
+    margin: 24px 0 10px;
+
+    font-size: 16px;
+}
+
+
+/* ========================================
+   BUSCA
+======================================== */
+
+.seller-search {
+    width: 100%;
+
+    height: 48px;
+
+    margin-bottom: 12px;
+
+    padding: 0 14px;
+
+    border: 1px solid #D9DEDB;
+
+    border-radius: 12px;
+
+    background: #fff;
+
+    /* 16px evita o zoom automático no iPhone */
+    font-size: 16px;
+
+    outline: none;
+}
+
+.seller-search:focus {
+    border-color: #E69C2F;
+}
+
+
+/* ========================================
+   LISTA
+======================================== */
+
+.seller-list {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+}
+
+.seller-card {
+    border: 1px solid #e6e0d6;
+
+    border-radius: 14px;
+
+    background: #fff;
+
+    overflow: hidden;
+}
+
+.seller-card-main {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 12px;
+
+    padding: 14px 15px;
+}
+
+.seller-card-info {
+    min-width: 0;
+}
+
+.seller-card-name {
+    font-size: 16px;
+
+    font-weight: 800;
+}
+
+.seller-card-meta {
+    margin-top: 4px;
+
+    color: #7a6f60;
+
+    font-size: 12px;
+}
+
+.seller-card-items {
+    margin-top: 6px;
+
+    color: #4A4033;
+
+    font-size: 13px;
+}
+
+.seller-card-notes {
+    margin-top: 5px;
+
+    color: #7a6f60;
+
+    font-size: 12px;
+
+    font-style: italic;
+}
+
+.seller-card-side {
+    flex-shrink: 0;
+
+    text-align: right;
+}
+
+.seller-card-value {
+    display: block;
+
+    font-size: 17px;
+
+    font-weight: 800;
+
+    white-space: nowrap;
+}
+
+.seller-status {
+    display: inline-block;
+
+    margin-top: 6px;
+
+    padding: 4px 9px;
+
+    border-radius: 20px;
+
+    background: #E7F6EA;
+
+    color: #087331;
+
+    font-size: 11px;
+
+    font-weight: 800;
+}
+
+.seller-status.pending {
+    background: #FFF3DF;
+
+    color: #a8690d;
+}
+
+
+/* ========================================
+   QUEM DEVE
+======================================== */
+
+.debtor-actions {
+    display: flex;
+
+    gap: 8px;
+
+    padding: 0 15px 14px;
+}
+
+.debtor-button {
+    flex: 1;
+
+    min-height: 44px;
+
+    padding: 0 12px;
+
+    border: 0;
+
+    border-radius: 11px;
+
+    background: #49C83B;
+
+    color: #fff;
+
+    font-size: 14px;
+
+    font-weight: 800;
+
+    cursor: pointer;
+}
+
+.debtor-button.secondary {
+    background: #f1ede6;
+
+    color: #4A4033;
+}
+
+.debtor-purchases {
+    display: none;
+
+    border-top: 1px solid #f0ebe3;
+
+    background: #fcfaf7;
+}
+
+.seller-card.is-open .debtor-purchases {
+    display: block;
+}
+
+.debtor-purchase {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 10px;
+
+    padding: 11px 15px;
+
+    border-bottom: 1px solid #f0ebe3;
+}
+
+.debtor-purchase:last-child {
+    border-bottom: 0;
+}
+
+.debtor-purchase-info {
+    min-width: 0;
+
+    font-size: 13px;
+}
+
+.debtor-purchase-info small {
+    display: block;
+
+    margin-top: 3px;
+
+    color: #7a6f60;
+
+    font-size: 11px;
+}
+
+.debtor-purchase-side {
+    flex-shrink: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    font-weight: 800;
+
+    white-space: nowrap;
+}
+
+.debtor-purchase-pay {
+    min-height: 36px;
+
+    padding: 0 12px;
+
+    border: 0;
+
+    border-radius: 9px;
+
+    background: #E7F6EA;
+
+    color: #087331;
+
+    font-size: 12px;
+
+    font-weight: 800;
+
+    cursor: pointer;
+}
+
+
+/* ========================================
+   VAZIO / AVISOS
+======================================== */
+
+.seller-empty {
+    padding: 40px 20px;
+
+    border: 1px dashed #d9d2c6;
+
+    border-radius: 14px;
+
+    text-align: center;
+
+    color: #7a6f60;
+
+    font-size: 14px;
+}
+
+.seller-flash {
+    margin-bottom: 14px;
+
+    padding: 12px 14px;
+
+    border-radius: 11px;
+
+    background: #E7F6EA;
+
+    color: #087331;
+
+    font-size: 14px;
+
+    font-weight: 700;
+}

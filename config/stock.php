@@ -108,14 +108,16 @@ function stock_log_movement(
             product_id,
             type,
             quantity,
-            stock_after
+            stock_after,
+            created_by
         )
 
         SELECT
             id,
             ?,
             ?,
-            stock
+            stock,
+            ?
 
         FROM products
 
@@ -125,6 +127,12 @@ function stock_log_movement(
     $stmt->execute([
         $type,
         $quantity,
+
+        // Quem mexeu no estoque.
+        function_exists('current_account_id')
+            ? current_account_id()
+            : null,
+
         $productId
     ]);
 }

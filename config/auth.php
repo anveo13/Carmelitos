@@ -74,7 +74,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 |--------------------------------------------------------------------------
 |
 | Monta o endereço a partir da raiz do sistema, esteja
-| a página na raiz, em admin/ ou em api/.
+| a página na raiz, em admin/, vendedor/ ou api/.
 | Ex.: auth_url('admin/login.php')
 |
 */
@@ -92,7 +92,7 @@ function auth_url(
 
     $base =
         preg_replace(
-            '#/(admin|api)$#',
+            '#/(admin|vendedor|api)$#',
             '',
             $base
         );

@@ -4,8 +4,12 @@ require_once __DIR__ . '/config/auth.php';
 
 require_once __DIR__ . '/config/security.php';
 
+require_once __DIR__ . '/config/payments.php';
+
 // A tela de venda só abre para quem está logado.
 require_login();
+
+$sellerNavActive = 'sell';
 
 ?>
 
@@ -37,6 +41,8 @@ require_login();
 </head>
 
 <body>
+
+    <?php require __DIR__ . '/vendedor/includes/nav.php'; ?>
 
     <header class="hero">
 
@@ -233,6 +239,19 @@ require_login();
 
                 </button>
 
+
+                <!-- Compra paga na hora: pede a forma de pagamento -->
+
+                <button
+                    type="button"
+                    id="submit-purchase-paid"
+                    class="submit-paid-button"
+                >
+
+                    💳 Lançar já paga
+
+                </button>
+
             </div>
 
         </section>
@@ -252,6 +271,9 @@ require_login();
             ) ?>;
 
     </script>
+
+
+    <?php require __DIR__ . '/admin/includes/payment-modal.php'; ?>
 
 
     <!-- ?v= muda a cada alteração do arquivo: evita versão antiga em cache -->

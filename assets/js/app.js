@@ -780,9 +780,16 @@ function decreaseQuantity(
 // LANÇAR COMPRA
 // ========================================
 
-submitPurchase.addEventListener(
-    'click',
-    async () => {
+// status = 'pending' (fica devendo) ou 'paid' (paga na hora,
+// com a forma de pagamento e o valor recebido).
+// Retorna true se a compra foi registrada.
+
+async function sendPurchase(
+    status = 'pending',
+    paymentMethod = null,
+    receivedTotal = null
+) {
+    {
 
 
         const teamId =
@@ -924,13 +931,19 @@ submitPurchase.addEventListener(
 
                                 /*
                                 |------------------------------------------
-                                | Toda venda lançada pela Home começa
-                                | como pendente.
+                                | Pendente, ou já paga com a forma de
+                                | pagamento escolhida.
                                 |------------------------------------------
                                 */
 
                                 status:
-                                    'pending',
+                                    status,
+
+                                payment_method:
+                                    paymentMethod,
+
+                                received_total:
+                                    receivedTotal,
 
 
                                 /*
@@ -1039,6 +1052,9 @@ submitPurchase.addEventListener(
                 '';
 
 
+            return true;
+
+
         } catch (error) {
 
             console.error(
@@ -1049,6 +1065,9 @@ submitPurchase.addEventListener(
             showErrorMessage(
                 error.message
             );
+
+
+            return false;
 
         } finally {
 
@@ -1069,7 +1088,87 @@ submitPurchase.addEventListener(
         }
 
     }
+}
+
+
+submitPurchase.addEventListener(
+    'click',
+    () => sendPurchase('pending')
 );
+
+
+// ========================================
+// LANÇAR COMPRA JÁ PAGA
+// ========================================
+
+const submitPurchasePaid =
+    document.getElementById('submit-purchase-paid');
+
+
+if (submitPurchasePaid) {
+
+    submitPurchasePaid.addEventListener(
+        'click',
+        () => {
+
+            if (
+                !personSelect.value ||
+                cart.length === 0
+            ) {
+
+                alert(
+                    'Selecione a pessoa e adicione pelo menos um produto.'
+                );
+
+                return;
+
+            }
+
+
+            const total =
+                cart.reduce(
+                    (sum, item) =>
+                        sum +
+                        Number(item.product.price) *
+                        item.quantity,
+                    0
+                );
+
+
+            openPaymentModal({
+
+                person:
+                    personSelect.options[
+                        personSelect.selectedIndex
+                    ].text.trim(),
+
+                description:
+                    'Compra paga na hora',
+
+                amount:
+                    Math.round(total * 100) / 100,
+
+                onConfirm: async (method, receivedTotal) => {
+
+                    await sendPurchase(
+                        'paid',
+                        method,
+                        receivedTotal
+                    );
+
+                    // Fecha o modal: o resultado aparece na mensagem da tela.
+                    paymentModalBusy = false;
+
+                    closePaymentModal();
+
+                }
+
+            });
+
+        }
+    );
+
+}
 
 
 // ========================================

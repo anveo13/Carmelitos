@@ -118,6 +118,40 @@ $discountAmount = $input['discount_amount'] ?? 0;
 
 /*
 |--------------------------------------------------------------------------
+| VALOR RECEBIDO (opcional, só para compra já paga)
+|--------------------------------------------------------------------------
+|
+| O que passar do total calculado vira gorjeta.
+|
+*/
+
+$receivedTotal = $input['received_total'] ?? null;
+
+if ($receivedTotal !== null) {
+
+    if (
+        !is_numeric($receivedTotal) ||
+        (float) $receivedTotal < 0
+    ) {
+
+        http_response_code(400);
+
+        echo json_encode([
+            'success' => false,
+            'message' => 'Valor recebido inválido.'
+        ], JSON_UNESCAPED_UNICODE);
+
+        exit;
+
+    }
+
+    $receivedTotal = round((float) $receivedTotal, 2);
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | OBSERVAÇÃO (opcional, até 255 caracteres)
 |--------------------------------------------------------------------------
 */
@@ -167,8 +201,11 @@ $discountAmount = round((float) $discountAmount, 2);
 
 /*
 |--------------------------------------------------------------------------
-| DESCONTO E CORTESIA: SÓ ADMINISTRADOR
+| DESCONTO, CORTESIA E VALOR MANUAL: SÓ ADMINISTRADOR
 |--------------------------------------------------------------------------
+|
+| O vendedor só lança produtos, pelo preço cadastrado.
+|
 */
 
 $hasItemCourtesy = false;
@@ -201,6 +238,19 @@ if (
     auth_api_deny(
         403,
         'Somente o administrador pode dar desconto ou cortesia.'
+    );
+
+}
+
+if (
+    !is_admin() &&
+    $manualAmount !== null &&
+    $manualAmount !== ''
+) {
+
+    auth_api_deny(
+        403,
+        'Somente o administrador pode lançar valor manual.'
     );
 
 }
@@ -597,10 +647,12 @@ try {
             paid_at,
             discount_amount,
             is_courtesy,
-            notes
+            notes,
+            created_by
         )
         VALUES
         (
+            ?,
             ?,
             ?,
             ?,
@@ -631,7 +683,10 @@ try {
 
         $purchaseCourtesy ? 1 : 0,
 
-        $notes
+        $notes,
+
+        // Quem lançou a venda.
+        current_account_id()
 
     ]);
 
@@ -743,7 +798,8 @@ try {
             payment_pay_purchase(
                 $pdo,
                 $purchaseId,
-                $paymentMethod
+                $paymentMethod,
+                $receivedTotal
             );
 
     }

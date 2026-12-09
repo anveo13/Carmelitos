@@ -603,6 +603,33 @@ select:focus {
     transform: scale(0.98);
 }
 
+/* Lançar a compra já paga (escolhe a forma de pagamento) */
+.submit-paid-button {
+    width: 100%;
+
+    min-height: 48px;
+
+    margin-top: 10px;
+
+    border: 2px solid rgba(255,255,255,0.75);
+
+    border-radius: 14px;
+
+    background: transparent;
+
+    color: white;
+
+    font-size: 15px;
+
+    font-weight: 800;
+
+    cursor: pointer;
+}
+
+.submit-paid-button:active {
+    transform: scale(0.98);
+}
+
 
 /* ========================================
    MOBILE

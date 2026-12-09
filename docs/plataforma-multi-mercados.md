@@ -9,8 +9,12 @@ Andamento da Etapa 1:
 - [x] 2. Tela "Usuários" (`admin/accounts.php` e `admin/account.php`): criar vendedor/admin,
       trocar senha, desativar. Chama "Usuários" e não "Equipe" para não confundir com as
       equipes de quem compra.
-- [ ] 3. Tela do vendedor (Vender · Minhas vendas · Quem deve / receber · Total do mercado).
-- [ ] 4. "Vendido por Fulano" (`created_by` já existe no banco; falta gravar e mostrar).
+- [x] 3. Tela do vendedor: menu `vendedor/includes/nav.php`, venda na raiz (com "lançar já
+      paga"), `vendedor/vendas.php`, `vendedor/devedores.php`, `vendedor/total.php` e
+      `api/person-payment.php`. Regra das pastas: `admin/` = só administrador;
+      `vendedor/` e a raiz = qualquer conta logada. Vendedor não lança valor manual.
+- [ ] 4. "Vendido por Fulano": `created_by` já é gravado em compras, pagamentos e
+      movimentos de estoque; falta mostrar nas telas do admin e no relatório.
 
 Nesta etapa o papel fica em `accounts.role`; na Etapa 2 vira vínculo por mercado
 (`memberships`).

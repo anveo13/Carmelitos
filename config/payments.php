@@ -318,10 +318,12 @@ function payment_create(
             fee_percent,
             fee_amount,
             tip_amount,
-            total
+            total,
+            created_by
         )
         VALUES
         (
+            ?,
             ?,
             ?,
             ?,
@@ -346,7 +348,12 @@ function payment_create(
 
         number_format($tipAmount, 2, '.', ''),
 
-        number_format($receivedTotal, 2, '.', '')
+        number_format($receivedTotal, 2, '.', ''),
+
+        // Quem recebeu o pagamento.
+        function_exists('current_account_id')
+            ? current_account_id()
+            : null
 
     ]);
 
