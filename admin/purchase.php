@@ -1,11 +1,8 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/../config/auth.php';
 
-if (!isset($_SESSION['admin_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_admin();
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
@@ -830,7 +827,7 @@ $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <div class="admin-user">
 
         <span>
-            Olá, <?= htmlspecialchars($_SESSION['admin_username']) ?>
+            Olá, <?= htmlspecialchars(auth_account()['name']) ?>
         </span>
 
         <a href="logout.php">

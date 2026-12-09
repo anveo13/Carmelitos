@@ -1,9 +1,8 @@
 <?php
 
-if (!isset($_SESSION['admin_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once __DIR__ . '/../../config/auth.php';
+
+$headerAccount = require_login();
 
 $currentPage = basename($_SERVER['PHP_SELF']);
 
@@ -216,7 +215,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
             Olá,
 
             <?= htmlspecialchars(
-                $_SESSION['admin_username']
+                $headerAccount['name']
             ) ?>
 
         </span>

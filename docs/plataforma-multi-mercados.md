@@ -1,6 +1,17 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** planejado, nada implementado.
+**Situação:** Etapa 1 em construção (iniciada em 09/12/2026).
+
+Andamento da Etapa 1:
+- [x] 1. Contas e login — tabela `accounts`, `config/auth.php` (ponto único de login e
+      permissão), login por WhatsApp ou usuário antigo, todas as telas de `admin/` só para
+      administrador, venda e APIs só para quem está logado.
+- [ ] 2. Tela "Equipe" (criar vendedor/admin, trocar senha, desativar).
+- [ ] 3. Tela do vendedor (Vender · Minhas vendas · Quem deve / receber · Total do mercado).
+- [ ] 4. "Vendido por Fulano" (`created_by` já existe no banco; falta gravar e mostrar).
+
+Nesta etapa o papel fica em `accounts.role`; na Etapa 2 vira vínculo por mercado
+(`memberships`).
 **Brief fechado em:** 22/11/2026.
 **Substitui e amplia:** [usuarios-e-permissoes.md](usuarios-e-permissoes.md) (aquele plano vira a Etapa 1 deste).
 

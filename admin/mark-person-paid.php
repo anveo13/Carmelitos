@@ -1,13 +1,8 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/../config/auth.php';
 
-if (!isset($_SESSION['admin_id'])) {
-
-    header('Location: login.php');
-    exit;
-
-}
+require_admin();
 
 require_once __DIR__ . '/../config/database.php';
 
@@ -18,6 +13,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
     header('Location: purchases.php');
     exit;
+
+}
+
+
+require_once __DIR__ . '/../config/security.php';
+
+if (
+    !csrf_validate(
+        $_POST['csrf_token'] ?? null
+    )
+) {
+
+    http_response_code(403);
+
+    exit('Solicitação inválida.');
 
 }
 

@@ -2,44 +2,28 @@
 
 /*
 |--------------------------------------------------------------------------
-| SESSÃO
+| SESSÃO + BANCO
 |--------------------------------------------------------------------------
 */
 
-ini_set(
-    'session.cookie_httponly',
-    '1'
-);
-
-ini_set(
-    'session.cookie_samesite',
-    'Lax'
-);
-
-
-if (
-    !empty($_SERVER['HTTPS']) &&
-    $_SERVER['HTTPS'] !== 'off'
-) {
-
-    ini_set(
-        'session.cookie_secure',
-        '1'
-    );
-
-}
-
-
-session_start();
+require_once __DIR__ . '/../config/auth.php';
 
 
 /*
 |--------------------------------------------------------------------------
-| BANCO
+| JÁ ESTÁ LOGADO
 |--------------------------------------------------------------------------
 */
 
-require_once __DIR__ . '/../config/database.php';
+if (auth_account() !== null) {
+
+    header(
+        'Location: ' . auth_home_url()
+    );
+
+    exit;
+
+}
 
 
 /*
@@ -55,6 +39,10 @@ $erro = '';
 |--------------------------------------------------------------------------
 | LOGIN
 |--------------------------------------------------------------------------
+|
+| Entra com o WhatsApp ou com o nome de usuário
+| (contas antigas).
+|
 */
 
 if (
@@ -84,38 +72,39 @@ if (
     ) {
 
         $erro =
-            'Preencha usuário e senha.';
+            'Preencha o WhatsApp e a senha.';
 
     } else {
 
 
         /*
         |--------------------------------------------------------------------------
-        | BUSCAR ADMINISTRADOR
+        | BUSCAR CONTA
         |--------------------------------------------------------------------------
         */
 
         $stmt = $pdo->prepare("
             SELECT
                 id,
-                username,
                 password_hash,
                 active
 
-            FROM admins
+            FROM accounts
 
-            WHERE username = ?
+            WHERE whatsapp = ?
+               OR username = ?
 
             LIMIT 1
         ");
 
 
         $stmt->execute([
+            auth_normalize_whatsapp($username),
             $username
         ]);
 
 
-        $admin =
+        $account =
             $stmt->fetch(
                 PDO::FETCH_ASSOC
             );
@@ -128,48 +117,30 @@ if (
         */
 
         if (
-            $admin &&
-            $admin['active'] == 1 &&
+            $account &&
+            $account['active'] == 1 &&
             password_verify(
                 $password,
-                $admin['password_hash']
+                $account['password_hash']
             )
         ) {
 
-
-            /*
-            |--------------------------------------------------------------------------
-            | REGENERAR SESSÃO
-            |--------------------------------------------------------------------------
-            */
-
-            session_regenerate_id(
-                true
+            auth_login(
+                (int) $account['id']
             );
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | DADOS DA SESSÃO
-            |--------------------------------------------------------------------------
-            */
-
-            $_SESSION['admin_id'] =
-                $admin['id'];
-
-
-            $_SESSION['admin_username'] =
-                $admin['username'];
 
 
             /*
             |--------------------------------------------------------------------------
             | REDIRECIONAR
             |--------------------------------------------------------------------------
+            |
+            | Administrador: dashboard. Vendedor: tela de venda.
+            |
             */
 
             header(
-                'Location: index.php'
+                'Location: ' . auth_home_url()
             );
 
             exit;
@@ -185,7 +156,7 @@ if (
             */
 
             $erro =
-                'Usuário ou senha incorretos.';
+                'WhatsApp ou senha incorretos.';
 
         }
 
@@ -230,7 +201,7 @@ if (
 
 
     <h2>
-        Área administrativa
+        Entrar
     </h2>
 
 
@@ -259,13 +230,14 @@ if (
                 for="username"
             >
 
-                Usuário
+                WhatsApp (com DDD) ou usuário
 
             </label>
 
 
             <input
                 type="text"
+                placeholder="(61) 99999-8888"
                 id="username"
                 name="username"
                 autocomplete="username"

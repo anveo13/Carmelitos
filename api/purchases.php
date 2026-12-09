@@ -1,7 +1,5 @@
 <?php
 
-session_start();
-
 header('Content-Type: application/json; charset=utf-8');
 
 
@@ -11,17 +9,9 @@ header('Content-Type: application/json; charset=utf-8');
 |--------------------------------------------------------------------------
 */
 
-if (!isset($_SESSION['admin_id'])) {
+require_once __DIR__ . '/../config/auth.php';
 
-    http_response_code(401);
-
-    echo json_encode([
-        'success' => false,
-        'message' => 'Não autorizado.'
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
-}
+api_require_login();
 
 
 /*
@@ -173,6 +163,47 @@ if (
 }
 
 $discountAmount = round((float) $discountAmount, 2);
+
+
+/*
+|--------------------------------------------------------------------------
+| DESCONTO E CORTESIA: SÓ ADMINISTRADOR
+|--------------------------------------------------------------------------
+*/
+
+$hasItemCourtesy = false;
+
+foreach ((is_array($items) ? $items : []) as $item) {
+
+    if (
+        is_array($item) &&
+        filter_var(
+            $item['courtesy'] ?? false,
+            FILTER_VALIDATE_BOOLEAN
+        )
+    ) {
+
+        $hasItemCourtesy = true;
+
+    }
+
+}
+
+if (
+    !is_admin() &&
+    (
+        $discountAmount > 0 ||
+        $purchaseCourtesy ||
+        $hasItemCourtesy
+    )
+) {
+
+    auth_api_deny(
+        403,
+        'Somente o administrador pode dar desconto ou cortesia.'
+    );
+
+}
 
 
 /*

@@ -1,17 +1,10 @@
 <?php
 
-session_start();
-
 header('Content-Type: application/json; charset=utf-8');
 
-if (!isset($_SESSION['admin_id'])) {
-    http_response_code(401);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Sessão administrativa expirada.'
-    ]);
-    exit;
-}
+require_once __DIR__ . '/../config/auth.php';
+
+api_require_admin();
 
 require_once __DIR__ . '/../config/database.php';
 

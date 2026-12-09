@@ -1,19 +1,10 @@
 <?php
 
-session_start();
-
 header('Content-Type: application/json; charset=utf-8');
 
-if (!isset($_SESSION['admin_id'])) {
-    http_response_code(401);
+require_once __DIR__ . '/../config/auth.php';
 
-    echo json_encode([
-        'success' => false,
-        'message' => 'Não autorizado.'
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
-}
+api_require_admin();
 
 require_once __DIR__ . '/../config/database.php';
 
@@ -34,6 +25,21 @@ $input = json_decode(
     file_get_contents('php://input'),
     true
 );
+
+require_once __DIR__ . '/../config/security.php';
+
+if (
+    !csrf_validate(
+        $input['csrf_token'] ?? null
+    )
+) {
+
+    auth_api_deny(
+        403,
+        'Solicitação inválida.'
+    );
+
+}
 
 $purchaseId = filter_var(
     $input['purchase_id'] ?? null,

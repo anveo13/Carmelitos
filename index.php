@@ -1,8 +1,11 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/config/auth.php';
 
 require_once __DIR__ . '/config/security.php';
+
+// A tela de venda só abre para quem está logado.
+require_login();
 
 ?>
 

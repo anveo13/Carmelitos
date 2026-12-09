@@ -1,7 +1,5 @@
 <?php
 
-session_start();
-
 
 /*
 |--------------------------------------------------------------------------
@@ -9,10 +7,9 @@ session_start();
 |--------------------------------------------------------------------------
 */
 
-if (!isset($_SESSION['admin_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once __DIR__ . '/../config/auth.php';
+
+require_admin();
 
 
 /*

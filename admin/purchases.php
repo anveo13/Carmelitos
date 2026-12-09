@@ -1,11 +1,8 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/../config/auth.php';
 
-if (!isset($_SESSION['admin_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_admin();
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
