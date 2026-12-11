@@ -1,7 +1,28 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapa 1 concluída em 09/12/2026. Próxima: Etapa 2 (igrejas, encontros e
-mercados), ainda não iniciada.
+**Situação:** Etapa 1 concluída em 09/12/2026. Etapa 2 em construção (iniciada em 11/12/2026).
+
+Andamento da Etapa 2:
+- [x] 2.1 Banco: `churches`, `gatherings`, `markets`, `memberships` e `market_id` nas 9
+      tabelas do dia a dia (`database/migrations/2026-12-11-markets.sql`). Os dados de hoje
+      viraram o encontro independente **Acamps**, mercado "2026" (id 1). `market_id` nasce
+      com padrão 1, então o código antigo continua funcionando; o padrão sai na 2.3.
+- [ ] 2.2 Contexto único (`config/context.php`): conta, igreja, encontro, mercado e papel
+      (papel sai de `accounts.role` e passa a vir de `memberships`); todas as consultas
+      filtrando por mercado.
+- [ ] 2.3 Roteiro de isolamento: dois encontros de teste, um tentando ler e alterar o outro.
+      Tirar o `DEFAULT 1` de `market_id`.
+- [ ] 2.4 Endereços `/acamps` e `/paroquia-cidade/encontro`. O servidor (VPS da 2N) usa
+      **Caddy**, não Apache: a regra vai no Caddyfile da infra, não em `.htaccess`.
+
+**Mudança no plano (11/12/2026): encontro independente.** O Acamps, primeiro cliente, não
+pertence a nenhuma paróquia (reúne gente de várias). Então um encontro pode existir **sem
+igreja** (`gatherings.church_id` vazio) e o endereço dele tem um nível só: `/acamps`.
+O endereço de um encontro independente não pode repetir o de uma igreja. Na cobrança ele
+funciona como o avulso (valor por mercado) e só o dono reabre ou arquiva. Onde este
+documento diz "todo encontro pertence a uma igreja", vale esta regra nova.
+A paróquia do dono (Santo Antônio, Cidade Ocidental, encontro Segue-me) ainda é um cliente
+a conquistar: entra depois, pelo painel do dono (Etapa 4).
 
 O que a Etapa 1 entregou:
 - [x] 1. Contas e login — tabela `accounts`, `config/auth.php` (ponto único de login e
