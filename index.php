@@ -231,42 +231,48 @@ if (
 | ARQUIVOS (css, js, imagens)
 |--------------------------------------------------------------------------
 |
-| /acamps/assets/css/app.css é o mesmo /assets/css/app.css.
+| /acamps/assets/css/app.css é o mesmo /assets/css/app.css,
+| e /acamps/admin/admin.css é o mesmo /admin/admin.css.
+|
+| Só os tipos da lista abaixo, e só dentro de assets/,
+| admin/ e vendedor/. Arquivo .php nunca é entregue assim.
 |
 */
 
-if (strpos($routeTarget, 'assets/') === 0) {
+$routeTypes = [
+    'css' => 'text/css; charset=utf-8',
+    'js' => 'application/javascript; charset=utf-8',
+    'png' => 'image/png',
+    'jpg' => 'image/jpeg',
+    'jpeg' => 'image/jpeg',
+    'gif' => 'image/gif',
+    'webp' => 'image/webp',
+    'svg' => 'image/svg+xml',
+    'ico' => 'image/x-icon',
+    'woff2' => 'font/woff2'
+];
 
-    $routeTypes = [
-        'css' => 'text/css; charset=utf-8',
-        'js' => 'application/javascript; charset=utf-8',
-        'png' => 'image/png',
-        'jpg' => 'image/jpeg',
-        'jpeg' => 'image/jpeg',
-        'gif' => 'image/gif',
-        'webp' => 'image/webp',
-        'svg' => 'image/svg+xml',
-        'ico' => 'image/x-icon',
-        'woff2' => 'font/woff2'
-    ];
+$routeExtension =
+    strtolower(
+        pathinfo($routeTarget, PATHINFO_EXTENSION)
+    );
+
+if (
+    isset($routeTypes[$routeExtension]) &&
+    preg_match('#^(assets|admin|vendedor)/#', $routeTarget, $routeFolder)
+) {
 
     $routeFile =
         realpath(__DIR__ . '/' . $routeTarget);
 
-    $routeAssets =
-        realpath(__DIR__ . '/assets');
-
-    $routeExtension =
-        strtolower(
-            pathinfo($routeTarget, PATHINFO_EXTENSION)
-        );
+    $routeAllowed =
+        realpath(__DIR__ . '/' . $routeFolder[1]);
 
     if (
         $routeFile === false ||
-        $routeAssets === false ||
-        strpos($routeFile, $routeAssets . DIRECTORY_SEPARATOR) !== 0 ||
-        !is_file($routeFile) ||
-        !isset($routeTypes[$routeExtension])
+        $routeAllowed === false ||
+        strpos($routeFile, $routeAllowed . DIRECTORY_SEPARATOR) !== 0 ||
+        !is_file($routeFile)
     ) {
 
         route_not_found();
@@ -278,11 +284,33 @@ if (strpos($routeTarget, 'assets/') === 0) {
 
     header_remove('Pragma');
 
+    header_remove('Expires');
+
+
+    /*
+    | O navegador guarda o arquivo, mas pergunta se mudou a
+    | cada uso (resposta 304, sem baixar de novo). Assim uma
+    | alteração no CSS aparece na hora.
+    */
+
+    $routeEtag =
+        '"' . md5(filemtime($routeFile) . '-' . filesize($routeFile)) . '"';
+
+    header('Cache-Control: public, no-cache');
+
+    header('ETag: ' . $routeEtag);
+
+    if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $routeEtag) {
+
+        http_response_code(304);
+
+        exit;
+
+    }
+
     header('Content-Type: ' . $routeTypes[$routeExtension]);
 
     header('Content-Length: ' . filesize($routeFile));
-
-    header('Cache-Control: public, max-age=86400');
 
     readfile($routeFile);
 

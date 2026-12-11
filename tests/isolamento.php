@@ -433,7 +433,51 @@ try {
     check(request('a-admin', $A['prefix'] . 'config/database.php')['status'] === 404, 'config/ não pode abrir pelo endereço do encontro');
     check(request('a-admin', $A['prefix'] . 'admin/data.php')['status'] === 404, 'admin/data.php não é tela');
     check(request('a-admin', $A['prefix'] . 'assets/../config/database.php')['status'] === 404, 'assets/ não pode sair da pasta');
-    check(request('a-admin', $A['prefix'] . 'assets/css/app.css')['status'] === 200, 'os arquivos de assets/ deveriam abrir pelo endereço do encontro');
+    check(request('a-admin', $A['prefix'] . 'admin/login.css.php')['status'] === 404, 'arquivo .php não pode ser entregue como arquivo estático');
+
+    // Todo CSS, JS e imagem que as telas pedem tem que abrir (senão a tela fica sem estilo).
+    foreach ([
+        ['a-admin', $A['prefix'] . 'admin/index.php'],
+        ['a-admin', $A['prefix'] . 'admin/purchases.php'],
+        ['a-admin', $A['prefix'] . 'admin/account.php'],
+        ['a-seller', $A['prefix']],
+        ['a-seller', $A['prefix'] . 'vendedor/vendas.php'],
+        ['a-seller', $A['prefix'] . 'vendedor/devedores.php'],
+    ] as [$session, $pageUrl]) {
+
+        $html = request($session, $pageUrl)['body'];
+
+        preg_match_all('/(?:href|src)="([^"#?]+\.(?:css|js|png|jpg|jpeg|svg|ico|webp))(?:\?[^"]*)?"/i', $html, $found);
+
+        check(count($found[1]) > 0, "/{$pageUrl} deveria pedir algum CSS ou JS");
+
+        $folder = preg_replace('#[^/]*$#', '', $pageUrl);
+
+        foreach (array_unique($found[1]) as $asset) {
+
+            // Resolve o caminho relativo como o navegador faz.
+            $parts = [];
+
+            foreach (explode('/', $asset[0] === '/' ? ltrim($asset, '/') : $folder . $asset) as $part) {
+
+                if ($part === '..') {
+                    array_pop($parts);
+                } elseif ($part !== '' && $part !== '.') {
+                    $parts[] = $part;
+                }
+
+            }
+
+            $assetUrl = implode('/', $parts);
+
+            check(
+                request($session, $assetUrl)['status'] === 200,
+                "/{$pageUrl} pede /{$assetUrl}, que não abriu"
+            );
+
+        }
+
+    }
 
     check(
         strpos($own, 'ZZA-Pessoa') !== false &&
