@@ -15,6 +15,21 @@ require_once __DIR__ . '/../config/security.php';
 
 /*
 |--------------------------------------------------------------------------
+| ONDE ESTAMOS
+|--------------------------------------------------------------------------
+|
+| Os usuários desta tela são os deste encontro:
+| administradores do encontro e vendedores do mercado atual.
+|
+*/
+
+$marketId = market_id();
+
+$gatheringId = (int) $currentAccount['gathering_id'];
+
+
+/*
+|--------------------------------------------------------------------------
 | TAMANHO MÍNIMO DA SENHA
 |--------------------------------------------------------------------------
 */
@@ -54,6 +69,8 @@ $account = [
 
     'id' => null,
 
+    'membership_id' => null,
+
     'name' => '',
 
     'whatsapp' => '',
@@ -73,21 +90,46 @@ $account = [
 |--------------------------------------------------------------------------
 | CARREGAR USUÁRIO
 |--------------------------------------------------------------------------
+|
+| Só abre quem tem vínculo com este encontro ou com este
+| mercado. Conta de outro lugar é tratada como inexistente.
+|
 */
 
 if ($accountId) {
 
     $stmt = $pdo->prepare("
         SELECT
-            id,
-            name,
-            whatsapp,
-            username,
-            role,
-            is_owner,
-            active
-        FROM accounts
-        WHERE id = ?
+            a.id,
+            a.name,
+            a.whatsapp,
+            a.username,
+            a.is_owner,
+
+            ms.id AS membership_id,
+
+            CASE
+                WHEN ms.role = 'seller' THEN 'seller'
+                ELSE 'admin'
+            END AS role,
+
+            ms.active
+
+        FROM memberships ms
+
+        INNER JOIN accounts a
+            ON a.id = ms.account_id
+
+        WHERE a.id = ?
+          AND (
+              (ms.role = 'gathering_admin' AND ms.gathering_id = {$gatheringId})
+              OR
+              (ms.role = 'seller' AND ms.market_id = {$marketId})
+          )
+
+        ORDER BY
+            ms.role = 'gathering_admin' DESC
+
         LIMIT 1
     ");
 
@@ -133,6 +175,51 @@ $isSelf =
 $isLocked =
     $isSelf ||
     (bool) $account['is_owner'];
+
+
+/*
+|--------------------------------------------------------------------------
+| NOME, WHATSAPP E SENHA TRAVADOS
+|--------------------------------------------------------------------------
+|
+| A conta é da plataforma: a mesma pessoa pode estar em
+| outros encontros. Se estiver (ou se for o dono), o admin
+| daqui só mexe no papel dela AQUI. Senão ele trocaria a
+| senha de alguém que administra outro mercado.
+|
+*/
+
+$isShared = false;
+
+if ($isEditing && !$isSelf) {
+
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*)
+
+        FROM memberships ms
+
+        LEFT JOIN markets m
+            ON m.id = ms.market_id
+
+        WHERE ms.account_id = ?
+          AND NOT (
+              (ms.role = 'gathering_admin' AND ms.gathering_id = {$gatheringId})
+              OR
+              (ms.role = 'seller' AND m.gathering_id = {$gatheringId})
+          )
+    ");
+
+    $stmt->execute([
+        $account['id']
+    ]);
+
+    $isShared =
+        (int) $stmt->fetchColumn() > 0 ||
+        (bool) $account['is_owner'];
+
+}
+
+$canEditIdentity = !$isShared;
 
 
 /*
@@ -207,13 +294,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
+    if (!$canEditIdentity) {
+
+        $name = $account['name'];
+
+        $whatsapp = $account['whatsapp'];
+
+        $whatsappInput = (string) $account['whatsapp'];
+
+        $password = '';
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CONTA QUE JÁ EXISTE NA PLATAFORMA
+    |--------------------------------------------------------------------------
+    |
+    | Ao criar: se o WhatsApp já tem conta (a pessoa já
+    | trabalhou em outro mercado), ela só ganha o vínculo
+    | aqui e continua com o nome e a senha que já usa.
+    |
+    */
+
+    $existingAccountId = null;
+
+    if (!$isEditing && $whatsapp !== null) {
+
+        $stmt = $pdo->prepare("
+            SELECT id
+            FROM accounts
+            WHERE whatsapp = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $whatsapp
+        ]);
+
+        $existingAccountId =
+            $stmt->fetchColumn() ?: null;
+
+    }
+
+
     /*
     |--------------------------------------------------------------------------
     | VALIDAÇÃO
     |--------------------------------------------------------------------------
     */
 
-    if ($name === '') {
+    if (
+        $name === '' &&
+        $existingAccountId === null
+    ) {
 
         $error =
             'Informe o nome.';
@@ -242,6 +377,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } elseif (
         !$isEditing &&
+        $existingAccountId === null &&
         $password === ''
     ) {
 
@@ -250,6 +386,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } elseif (
         $password !== '' &&
+        $existingAccountId === null &&
         strlen($password) < ACCOUNT_PASSWORD_MIN
     ) {
 
@@ -261,40 +398,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 
         /*
-        |--------------------------------------------------------------------------
-        | WHATSAPP DUPLICADO
-        |--------------------------------------------------------------------------
+        | Colunas do vínculo conforme o papel:
+        | admin = do encontro; vendedor = do mercado atual.
         */
 
-        $duplicated = false;
+        $membershipRole =
+            $role === 'admin'
+                ? 'gathering_admin'
+                : 'seller';
 
-        if ($whatsapp !== null) {
+        $membershipGathering =
+            $role === 'admin'
+                ? $gatheringId
+                : null;
 
-            $stmt = $pdo->prepare("
-                SELECT id
-                FROM accounts
-                WHERE whatsapp = ?
-                  AND id != ?
-                LIMIT 1
-            ");
-
-            $stmt->execute([
-                $whatsapp,
-                (int) $account['id']
-            ]);
-
-            $duplicated =
-                (bool) $stmt->fetch();
-
-        }
+        $membershipMarket =
+            $role === 'admin'
+                ? null
+                : $marketId;
 
 
-        if ($duplicated) {
-
-            $error =
-                'Já existe um usuário com esse WhatsApp.';
-
-        } elseif ($isEditing) {
+        if ($isEditing) {
 
 
             /*
@@ -303,49 +427,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             |--------------------------------------------------------------------------
             */
 
-            $stmt = $pdo->prepare("
-                UPDATE accounts
-                SET
-                    name = ?,
-                    whatsapp = ?,
-                    role = ?,
-                    active = ?
-                WHERE id = ?
-                LIMIT 1
-            ");
+            $duplicated = false;
 
-            $stmt->execute([
-                $name,
-                $whatsapp,
-                $role,
-                $active,
-                $account['id']
-            ]);
-
-
-            // Senha em branco = continua a mesma.
-            if ($password !== '') {
+            if (
+                $canEditIdentity &&
+                $whatsapp !== null
+            ) {
 
                 $stmt = $pdo->prepare("
-                    UPDATE accounts
-                    SET password_hash = ?
+                    SELECT id
+                    FROM accounts
+                    WHERE whatsapp = ?
+                      AND id != ?
+                    LIMIT 1
+                ");
+
+                $stmt->execute([
+                    $whatsapp,
+                    $account['id']
+                ]);
+
+                $duplicated =
+                    (bool) $stmt->fetch();
+
+            }
+
+
+            if ($duplicated) {
+
+                $error =
+                    'Já existe um usuário com esse WhatsApp.';
+
+            } else {
+
+                $pdo->beginTransaction();
+
+
+                if ($canEditIdentity) {
+
+                    $stmt = $pdo->prepare("
+                        UPDATE accounts
+                        SET
+                            name = ?,
+                            whatsapp = ?
+                        WHERE id = ?
+                        LIMIT 1
+                    ");
+
+                    $stmt->execute([
+                        $name,
+                        $whatsapp,
+                        $account['id']
+                    ]);
+
+
+                    // Senha em branco = continua a mesma.
+                    if ($password !== '') {
+
+                        $stmt = $pdo->prepare("
+                            UPDATE accounts
+                            SET password_hash = ?
+                            WHERE id = ?
+                            LIMIT 1
+                        ");
+
+                        $stmt->execute([
+                            password_hash(
+                                $password,
+                                PASSWORD_DEFAULT
+                            ),
+                            $account['id']
+                        ]);
+
+                    }
+
+                }
+
+
+                // Papel e situação valem só para este encontro.
+                $stmt = $pdo->prepare("
+                    UPDATE memberships
+                    SET
+                        role = ?,
+                        gathering_id = ?,
+                        market_id = ?,
+                        active = ?
                     WHERE id = ?
                     LIMIT 1
                 ");
 
                 $stmt->execute([
-                    password_hash(
-                        $password,
-                        PASSWORD_DEFAULT
-                    ),
-                    $account['id']
+                    $membershipRole,
+                    $membershipGathering,
+                    $membershipMarket,
+                    $active,
+                    $account['membership_id']
                 ]);
 
+
+                $pdo->commit();
+
+                header('Location: accounts.php?saved=1');
+                exit;
+
             }
-
-
-            header('Location: accounts.php?saved=1');
-            exit;
 
         } else {
 
@@ -356,39 +541,114 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             |--------------------------------------------------------------------------
             */
 
-            $stmt = $pdo->prepare("
-                INSERT INTO accounts
-                (
-                    name,
-                    whatsapp,
-                    password_hash,
-                    role,
-                    active
-                )
-                VALUES
-                (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?
-                )
-            ");
+            $alreadyHere = false;
 
-            $stmt->execute([
-                $name,
-                $whatsapp,
-                password_hash(
-                    $password,
-                    PASSWORD_DEFAULT
-                ),
-                $role,
-                $active
-            ]);
+            if ($existingAccountId !== null) {
+
+                $stmt = $pdo->prepare("
+                    SELECT id
+                    FROM memberships
+                    WHERE account_id = ?
+                      AND (
+                          (role = 'gathering_admin' AND gathering_id = {$gatheringId})
+                          OR
+                          (role = 'seller' AND market_id = {$marketId})
+                      )
+                    LIMIT 1
+                ");
+
+                $stmt->execute([
+                    $existingAccountId
+                ]);
+
+                $alreadyHere =
+                    (bool) $stmt->fetch();
+
+            }
 
 
-            header('Location: accounts.php?saved=1');
-            exit;
+            if ($alreadyHere) {
+
+                $error =
+                    'Essa pessoa já está na lista de usuários daqui.';
+
+            } else {
+
+                $pdo->beginTransaction();
+
+
+                $newAccountId = $existingAccountId;
+
+                if ($newAccountId === null) {
+
+                    $stmt = $pdo->prepare("
+                        INSERT INTO accounts
+                        (
+                            name,
+                            whatsapp,
+                            password_hash
+                        )
+                        VALUES
+                        (
+                            ?,
+                            ?,
+                            ?
+                        )
+                    ");
+
+                    $stmt->execute([
+                        $name,
+                        $whatsapp,
+                        password_hash(
+                            $password,
+                            PASSWORD_DEFAULT
+                        )
+                    ]);
+
+                    $newAccountId =
+                        (int) $pdo->lastInsertId();
+
+                }
+
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO memberships
+                    (
+                        account_id,
+                        role,
+                        gathering_id,
+                        market_id,
+                        active
+                    )
+                    VALUES
+                    (
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?
+                    )
+                ");
+
+                $stmt->execute([
+                    $newAccountId,
+                    $membershipRole,
+                    $membershipGathering,
+                    $membershipMarket,
+                    $active
+                ]);
+
+
+                $pdo->commit();
+
+                header(
+                    'Location: accounts.php?saved=' .
+                    ($existingAccountId !== null ? 'existing' : '1')
+                );
+
+                exit;
+
+            }
 
         }
 
@@ -994,6 +1254,18 @@ $whatsappValue =
             >
 
 
+            <?php if (!$canEditIdentity): ?>
+
+                <div class="field-help" style="margin-bottom: 20px;">
+                    Esta pessoa também participa de outros encontros da
+                    plataforma. Aqui você muda só o papel dela e se ela
+                    está ativa neste encontro; o nome, o WhatsApp e a
+                    senha só ela ou o dono da plataforma alteram.
+                </div>
+
+            <?php endif; ?>
+
+
             <!-- =================================================
                  NOME
             ================================================== -->
@@ -1014,6 +1286,7 @@ $whatsappValue =
                     placeholder="Ex.: Maria Souza"
                     maxlength="100"
                     required
+                    <?= $canEditIdentity ? '' : 'disabled' ?>
                 >
 
                 <div class="field-help">
@@ -1046,11 +1319,19 @@ $whatsappValue =
                         ? 'required'
                         : ''
                     ?>
+                    <?= $canEditIdentity ? '' : 'disabled' ?>
                 >
 
                 <div class="field-help">
 
                     A pessoa entra no sistema com este número e a senha.
+
+                    <?php if (!$isEditing): ?>
+
+                        Se ela já tiver conta na plataforma, entra aqui com
+                        o nome e a senha que já usa.
+
+                    <?php endif; ?>
 
                     <?php if (!empty($account['username'])): ?>
 
@@ -1143,6 +1424,7 @@ $whatsappValue =
                         ? ''
                         : 'required'
                     ?>
+                    <?= $canEditIdentity ? '' : 'disabled' ?>
                 >
 
                 <div class="field-help">

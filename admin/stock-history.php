@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/stock.php';
@@ -54,6 +56,7 @@ $stmt = $pdo->query("
     FROM stock_movements
 
     WHERE type = 'restock'
+      AND market_id = {$marketId}
 ");
 
 $summary =
@@ -91,13 +94,15 @@ $sql = "
 
     LEFT JOIN accounts a
         ON a.id = m.created_by
+
+    WHERE m.market_id = {$marketId}
 ";
 
 
 if ($filter === 'restock') {
 
     $sql .= "
-        WHERE m.type = 'restock'
+        AND m.type = 'restock'
     ";
 
 }
@@ -106,7 +111,7 @@ if ($filter === 'restock') {
 if ($filter === 'initial') {
 
     $sql .= "
-        WHERE m.type = 'initial'
+        AND m.type = 'initial'
     ";
 
 }

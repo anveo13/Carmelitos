@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/payments.php';
@@ -264,7 +266,7 @@ $sql = "
 
 $params = [];
 
-$where = [];
+$where = ["p.market_id = {$marketId}"];
 
 
 if ($filter !== 'all') {
@@ -352,7 +354,7 @@ $detailSql = "
 ";
 
 
-$detailWhere = [];
+$detailWhere = ["p.market_id = {$marketId}"];
 
 $detailParams = [];
 
@@ -508,6 +510,8 @@ $countStmt = $pdo->query("
         ) AS paid
 
     FROM purchases
+
+    WHERE market_id = {$marketId}
 ");
 
 $counts =

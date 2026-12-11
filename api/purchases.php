@@ -13,6 +13,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_login();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -418,6 +420,7 @@ try {
         SELECT id
         FROM people
         WHERE id = ?
+          AND market_id = {$marketId}
           AND active = 1
         LIMIT 1
     ");
@@ -476,6 +479,7 @@ try {
                 stock
             FROM products
             WHERE id = ?
+              AND market_id = {$marketId}
               AND active = 1
             LIMIT 1
             FOR UPDATE
@@ -641,6 +645,7 @@ try {
     $stmt = $pdo->prepare("
         INSERT INTO purchases
         (
+            market_id,
             person_id,
             total,
             status,
@@ -652,6 +657,7 @@ try {
         )
         VALUES
         (
+            {$marketId},
             ?,
             ?,
             ?,
@@ -709,6 +715,7 @@ try {
         $itemStmt = $pdo->prepare("
             INSERT INTO purchase_items
             (
+                market_id,
                 purchase_id,
                 product_id,
                 quantity,
@@ -719,6 +726,7 @@ try {
             )
             VALUES
             (
+                {$marketId},
                 ?,
                 ?,
                 ?,
@@ -744,6 +752,7 @@ try {
             UPDATE products
             SET stock = stock - ?
             WHERE id = ?
+              AND market_id = {$marketId}
             LIMIT 1
         ");
 

@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -78,6 +80,7 @@ if ($isEdit) {
             active
         FROM categories
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 
@@ -184,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 FROM categories
                 WHERE
                     name = ?
+                    AND market_id = {$marketId}
                     AND id != ?
                 LIMIT 1
             ");
@@ -199,6 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 SELECT id
                 FROM categories
                 WHERE name = ?
+                AND market_id = {$marketId}
                 LIMIT 1
             ");
 
@@ -241,6 +246,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         active = ?
 
                     WHERE id = ?
+                      AND market_id = {$marketId}
                 ");
 
 
@@ -265,11 +271,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("
                     INSERT INTO categories
                     (
+                        market_id,
                         name,
                         active
                     )
                     VALUES
                     (
+                        {$marketId},
                         ?,
                         ?
                     )

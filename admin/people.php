@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -79,6 +81,7 @@ $stmt = $pdo->query("
         id,
         name
     FROM teams
+    WHERE market_id = {$marketId}
     ORDER BY name
 ");
 
@@ -132,6 +135,7 @@ $sql = "
         ON pu.person_id = p.id
 
     WHERE 1 = 1
+      AND p.market_id = {$marketId}
 
 ";
 
@@ -269,6 +273,8 @@ $countStmt =
             ) AS inactive
 
         FROM people
+
+        WHERE market_id = {$marketId}
 
     ");
 

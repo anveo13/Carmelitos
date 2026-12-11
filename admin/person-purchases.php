@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +63,7 @@ $stmt = $pdo->prepare("
 
     WHERE
         pe.id = ?
+        AND pe.market_id = {$marketId}
         AND pe.active = 1
 
     LIMIT 1
@@ -114,6 +117,7 @@ $stmt = $pdo->prepare("
 
     WHERE
         p.person_id = ?
+        AND p.market_id = {$marketId}
         AND p.status = 'pending'
 
     GROUP BY

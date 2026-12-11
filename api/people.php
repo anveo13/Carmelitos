@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_login();
 
+$marketId = market_id();
+
 header('Content-Type: application/json; charset=utf-8');
 
 try {
@@ -25,6 +27,7 @@ try {
         SELECT id, name, team_id
         FROM people
         WHERE team_id = ?
+          AND market_id = {$marketId}
           AND active = 1
         ORDER BY name ASC
     ");

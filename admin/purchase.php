@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/stock.php';
@@ -21,6 +23,7 @@ $stmt = $pdo->query("
     SELECT id, name
     FROM teams
     WHERE active = 1
+      AND market_id = {$marketId}
     ORDER BY name
 ");
 
@@ -47,6 +50,7 @@ $stmt = $pdo->query("
         ON c.id = p.category_id
 
     WHERE p.active = 1
+      AND p.market_id = {$marketId}
 
     ORDER BY
         c.name,

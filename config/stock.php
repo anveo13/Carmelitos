@@ -102,9 +102,12 @@ function stock_log_movement(
     int $quantity
 ): void {
 
+    $marketId = market_id();
+
     $stmt = $pdo->prepare("
         INSERT INTO stock_movements
         (
+            market_id,
             product_id,
             type,
             quantity,
@@ -113,6 +116,7 @@ function stock_log_movement(
         )
 
         SELECT
+            {$marketId},
             id,
             ?,
             ?,
@@ -122,6 +126,7 @@ function stock_log_movement(
         FROM products
 
         WHERE id = ?
+          AND market_id = {$marketId}
     ");
 
     $stmt->execute([

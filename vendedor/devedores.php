@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_login();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/security.php';
 
 require_once __DIR__ . '/../config/payments.php';
@@ -68,6 +70,7 @@ $stmt = $pdo->query("
         ON t.id = pe.team_id
 
     WHERE pu.status = 'pending'
+      AND pu.market_id = {$marketId}
       AND pe.active = 1
 
     ORDER BY

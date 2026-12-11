@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 
@@ -49,6 +51,7 @@ $stmt = $pdo->prepare("
         ON c.id = p.category_id
 
     WHERE p.id = ?
+      AND p.market_id = {$marketId}
 
     LIMIT 1
 ");
@@ -118,6 +121,7 @@ $stmt = $pdo->prepare("
         ON t.id = pe.team_id
 
     WHERE pi.product_id = ?
+      AND pi.market_id = {$marketId}
 
     GROUP BY
         pe.id,

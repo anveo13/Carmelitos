@@ -6,6 +6,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 $purchaseId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
@@ -31,6 +33,7 @@ try {
         INNER JOIN products pr ON pr.id = pi.product_id
         LEFT JOIN categories c ON c.id = pr.category_id
         WHERE pi.purchase_id = ?
+          AND pi.market_id = {$marketId}
         ORDER BY c.name, pr.name
     ");
     $stmt->execute([$purchaseId]);

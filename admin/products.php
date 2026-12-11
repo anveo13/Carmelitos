@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/stock.php';
@@ -38,6 +40,7 @@ $stmt = $pdo->query("
         name,
         active
     FROM categories
+    WHERE market_id = {$marketId}
     ORDER BY
         active DESC,
         name ASC
@@ -82,6 +85,7 @@ $sql = "
         ON sales.product_id = p.id
 
     WHERE p.deleted_at IS NULL
+      AND p.market_id = {$marketId}
 ";
 
 $params = [];
@@ -194,6 +198,7 @@ $countStmt = $pdo->query("
     FROM products
 
     WHERE deleted_at IS NULL
+      AND market_id = {$marketId}
 ");
 
 $counts =

@@ -32,7 +32,10 @@ $currentPage = basename($_SERVER['PHP_SELF']);
                 </strong>
 
                 <span>
-                    Administração
+                    <?= htmlspecialchars(
+                        $headerAccount['gathering_name'] . ' · ' .
+                        $headerAccount['market_name']
+                    ) ?>
                 </span>
 
             </div>

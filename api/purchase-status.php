@@ -6,6 +6,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/payments.php';
@@ -96,6 +98,7 @@ try {
             payment_id
         FROM purchases
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
         FOR UPDATE
     ");
@@ -154,6 +157,7 @@ try {
                 paid_at = NULL,
                 payment_id = NULL
             WHERE id = ?
+              AND market_id = {$marketId}
             LIMIT 1
         ");
 

@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/payments.php';
@@ -69,6 +71,8 @@ $stmt = $pdo->query("
 
     FROM purchase_payments
 
+    WHERE market_id = {$marketId}
+
     GROUP BY method
 ");
 
@@ -91,6 +95,7 @@ $stmt = $pdo->query("
     FROM purchases
 
     WHERE status = 'paid'
+      AND market_id = {$marketId}
       AND payment_id IS NULL
 ");
 
@@ -205,13 +210,15 @@ if ($method !== 'none') {
 
         INNER JOIN teams t
             ON t.id = pe.team_id
+
+        WHERE pp.market_id = {$marketId}
     ";
 
     $params = [];
 
     if ($method !== '') {
 
-        $sql .= " WHERE pp.method = ? ";
+        $sql .= " AND pp.method = ? ";
 
         $params[] = $method;
 
@@ -268,6 +275,7 @@ if (
             ON t.id = pe.team_id
 
         WHERE pu.status = 'paid'
+          AND pu.market_id = {$marketId}
           AND pu.payment_id IS NULL
 
         GROUP BY

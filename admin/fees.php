@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/security.php';
@@ -126,11 +128,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("
             INSERT INTO payment_fees
             (
+                market_id,
                 method,
                 percent
             )
             VALUES
             (
+                {$marketId},
                 ?,
                 ?
             )

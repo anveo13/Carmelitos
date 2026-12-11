@@ -7,11 +7,24 @@ Andamento da Etapa 2:
       tabelas do dia a dia (`database/migrations/2026-12-11-markets.sql`). Os dados de hoje
       viraram o encontro independente **Acamps**, mercado "2026" (id 1). `market_id` nasce
       com padrão 1, então o código antigo continua funcionando; o padrão sai na 2.3.
-- [ ] 2.2 Contexto único (`config/context.php`): conta, igreja, encontro, mercado e papel
-      (papel sai de `accounts.role` e passa a vir de `memberships`); todas as consultas
-      filtrando por mercado.
-- [ ] 2.3 Roteiro de isolamento: dois encontros de teste, um tentando ler e alterar o outro.
-      Tirar o `DEFAULT 1` de `market_id`.
+- [x] 2.2 Contexto único (`config/context.php`, carregado pelo `config/auth.php`): conta,
+      igreja, encontro, mercado e papel. O papel vem de `memberships` (a coluna
+      `accounts.role` ficou sem uso). Todas as consultas filtram por `market_id()`.
+      A tela Usuários mostra só os vínculos do encontro/mercado atual; conta que também
+      participa de outros encontros não tem nome, WhatsApp nem senha alterados por aqui.
+- [x] 2.3 Roteiro de isolamento: `php tests/isolamento.php` (só banco local). Cria dois
+      encontros de teste e confere leitura e escrita cruzadas em todas as telas e APIs
+      (as novas entram sozinhas, pela pasta). `market_id` deixou de ter padrão
+      (`database/migrations/2026-12-11-market-id-required.sql`).
+
+**Regra para qualquer tela ou consulta nova:** começar com `$marketId = market_id();`,
+filtrar toda consulta por `market_id = {$marketId}`, gravar `market_id` em todo INSERT e
+rodar `php tests/isolamento.php` antes de publicar. Uma consulta sem filtro faz um
+encontro ver os dados de outro.
+
+Ainda sem tela para escolher o mercado quando a conta tem mais de um: entra no primeiro
+(admin antes de vendedor, aberto antes de encerrado, mais novo primeiro). Fica para as
+Etapas 4 e 6.
 - [ ] 2.4 Endereços `/acamps` e `/paroquia-cidade/encontro`. O servidor (VPS da 2N) usa
       **Caddy**, não Apache: a regra vai no Caddyfile da infra, não em `.htaccess`.
 

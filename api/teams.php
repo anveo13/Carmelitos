@@ -4,12 +4,15 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_login();
 
+$marketId = market_id();
+
 header('Content-Type: application/json; charset=utf-8');
 
 try {
     $stmt = $pdo->query("
         SELECT id, name
         FROM teams
+        WHERE market_id = {$marketId}
         ORDER BY name ASC
     ");
 

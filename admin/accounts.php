@@ -9,24 +9,44 @@ $currentAccount = require_admin();
 |--------------------------------------------------------------------------
 | BUSCAR USUÁRIOS
 |--------------------------------------------------------------------------
+|
+| Só os deste encontro: administradores do encontro e
+| vendedores do mercado atual. O papel e a situação vêm
+| do vínculo (memberships), não da conta.
+|
 */
+
+$marketId = market_id();
+
+$gatheringId = (int) $currentAccount['gathering_id'];
 
 $stmt = $pdo->query("
     SELECT
-        id,
-        name,
-        whatsapp,
-        username,
-        role,
-        is_owner,
-        active
+        a.id,
+        a.name,
+        a.whatsapp,
+        a.username,
+        a.is_owner,
 
-    FROM accounts
+        CASE
+            WHEN ms.role = 'seller' THEN 'seller'
+            ELSE 'admin'
+        END AS role,
+
+        (ms.active AND a.active) AS active
+
+    FROM memberships ms
+
+    INNER JOIN accounts a
+        ON a.id = ms.account_id
+
+    WHERE (ms.role = 'gathering_admin' AND ms.gathering_id = {$gatheringId})
+       OR (ms.role = 'seller' AND ms.market_id = {$marketId})
 
     ORDER BY
         active DESC,
         role ASC,
-        name ASC
+        a.name ASC
 ");
 
 $accounts =
@@ -62,6 +82,10 @@ foreach ($accounts as $account) {
 
 $saved =
     isset($_GET['saved']);
+
+// A pessoa já tinha conta na plataforma e só ganhou o acesso aqui.
+$savedExisting =
+    ($_GET['saved'] ?? '') === 'existing';
 
 ?>
 
@@ -438,7 +462,12 @@ $saved =
             </h1>
 
             <p>
-                Quem pode entrar no sistema: administradores e vendedores.
+                Quem pode entrar em
+                <?= htmlspecialchars(
+                    $currentAccount['gathering_name'] . ' · ' .
+                    $currentAccount['market_name']
+                ) ?>:
+                administradores e vendedores.
             </p>
 
         </div>
@@ -457,7 +486,10 @@ $saved =
     <?php if ($saved): ?>
 
         <div class="flash-message">
-            ✅ Usuário salvo.
+            <?= $savedExisting
+                ? '✅ Essa pessoa já tinha conta na plataforma: ganhou acesso aqui e entra com a senha que já usa.'
+                : '✅ Usuário salvo.'
+            ?>
         </div>
 
     <?php endif; ?>

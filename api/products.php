@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_login();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/stock.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -21,6 +23,7 @@ try {
         FROM products p
         INNER JOIN categories c ON c.id = p.category_id
         WHERE p.active = 1
+          AND p.market_id = {$marketId}
         ORDER BY c.name ASC, p.name ASC
     ");
 

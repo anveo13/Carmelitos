@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 
@@ -26,6 +28,8 @@ $stmt = $pdo->query("
     LEFT JOIN products p
         ON p.category_id = c.id
         AND p.active = 1
+
+    WHERE c.market_id = {$marketId}
 
     GROUP BY
         c.id,

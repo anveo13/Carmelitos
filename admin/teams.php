@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 
@@ -27,6 +29,8 @@ $stmt = $pdo->query("
     LEFT JOIN people p
         ON p.team_id = t.id
         AND p.active = 1
+
+    WHERE t.market_id = {$marketId}
 
     GROUP BY
         t.id,
@@ -63,6 +67,8 @@ $countStmt = $pdo->query("
         ) AS inactive
 
     FROM teams
+
+    WHERE market_id = {$marketId}
 ");
 
 $counts =

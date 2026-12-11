@@ -77,6 +77,8 @@ function payment_fee_percents(
     PDO $pdo
 ): array {
 
+    $marketId = market_id();
+
     $percents =
         array_fill_keys(
             array_keys(PAYMENT_METHODS),
@@ -89,6 +91,7 @@ function payment_fee_percents(
             method,
             percent
         FROM payment_fees
+        WHERE market_id = {$marketId}
     ");
 
 
@@ -158,6 +161,8 @@ function payment_pay_purchase(
     ?float $receivedTotal = null
 ): ?array {
 
+    $marketId = market_id();
+
     $stmt = $pdo->prepare("
         SELECT
             id,
@@ -165,6 +170,7 @@ function payment_pay_purchase(
             total
         FROM purchases
         WHERE id = ?
+          AND market_id = {$marketId}
           AND status = 'pending'
         FOR UPDATE
     ");
@@ -205,6 +211,8 @@ function payment_pay_person(
     ?float $receivedTotal = null
 ): ?array {
 
+    $marketId = market_id();
+
     $stmt = $pdo->prepare("
         SELECT
             id,
@@ -212,6 +220,7 @@ function payment_pay_person(
             total
         FROM purchases
         WHERE person_id = ?
+          AND market_id = {$marketId}
           AND status = 'pending'
         FOR UPDATE
     ");
@@ -246,6 +255,8 @@ function payment_create(
     array $purchases,
     ?float $receivedTotal = null
 ): ?array {
+
+    $marketId = market_id();
 
     if (!payment_method_valid($method)) {
 
@@ -312,6 +323,7 @@ function payment_create(
     $stmt = $pdo->prepare("
         INSERT INTO purchase_payments
         (
+            market_id,
             person_id,
             method,
             amount,
@@ -323,6 +335,7 @@ function payment_create(
         )
         VALUES
         (
+            {$marketId},
             ?,
             ?,
             ?,
@@ -369,6 +382,7 @@ function payment_create(
             paid_at = NOW(),
             payment_id = ?
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 
@@ -424,12 +438,15 @@ function payment_recalculate(
     int $paymentId
 ): void {
 
+    $marketId = market_id();
+
     $stmt = $pdo->prepare("
         SELECT
             COUNT(*) AS purchases,
             COALESCE(SUM(total), 0) AS amount
         FROM purchases
         WHERE payment_id = ?
+          AND market_id = {$marketId}
     ");
 
     $stmt->execute([
@@ -445,6 +462,7 @@ function payment_recalculate(
         $stmt = $pdo->prepare("
             DELETE FROM purchase_payments
             WHERE id = ?
+              AND market_id = {$marketId}
             LIMIT 1
         ");
 
@@ -461,6 +479,7 @@ function payment_recalculate(
         SELECT fee_percent, tip_amount
         FROM purchase_payments
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 
@@ -497,6 +516,7 @@ function payment_recalculate(
             fee_amount = ?,
             total = ?
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 
@@ -536,10 +556,13 @@ function payment_id_of_purchase(
     int $purchaseId
 ): ?int {
 
+    $marketId = market_id();
+
     $stmt = $pdo->prepare("
         SELECT payment_id
         FROM purchases
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 

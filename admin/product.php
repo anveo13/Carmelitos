@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -93,6 +95,7 @@ if ($productId) {
         FROM products
 
         WHERE id = ?
+          AND market_id = {$marketId}
           AND deleted_at IS NULL
 
         LIMIT 1
@@ -186,6 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 SELECT stock
                 FROM products
                 WHERE id = ?
+                  AND market_id = {$marketId}
                   AND deleted_at IS NULL
                 LIMIT 1
                 FOR UPDATE
@@ -219,6 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     active = 0,
                     deleted_at = NOW()
                 WHERE id = ?
+                  AND market_id = {$marketId}
                 LIMIT 1
             ");
 
@@ -407,6 +412,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT id
             FROM categories
             WHERE id = ?
+              AND market_id = {$marketId}
             LIMIT 1
         ");
 
@@ -446,6 +452,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     SELECT stock
                     FROM products
                     WHERE id = ?
+                      AND market_id = {$marketId}
                     LIMIT 1
                     FOR UPDATE
                 ");
@@ -470,6 +477,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         active = ?
 
                     WHERE id = ?
+                      AND market_id = {$marketId}
                       AND deleted_at IS NULL
 
                     LIMIT 1
@@ -535,6 +543,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         UPDATE purchase_items
                         SET unit_cost = ?
                         WHERE product_id = ?
+                          AND market_id = {$marketId}
                     ");
 
                     $stmt->execute([
@@ -577,6 +586,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("
                     INSERT INTO products
                     (
+                        market_id,
                         name,
                         category_id,
                         price,
@@ -587,6 +597,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     VALUES
                     (
+                        {$marketId},
                         ?,
                         ?,
                         ?,
@@ -694,6 +705,7 @@ $stmt = $pdo->query("
         active
 
     FROM categories
+    WHERE market_id = {$marketId}
 
     ORDER BY
         active DESC,

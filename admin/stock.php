@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/security.php';
@@ -105,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             SELECT stock
             FROM products
             WHERE id = ?
+              AND market_id = {$marketId}
               AND deleted_at IS NULL
             LIMIT 1
             FOR UPDATE
@@ -138,6 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 UPDATE products
                 SET stock = stock + ?
                 WHERE id = ?
+                  AND market_id = {$marketId}
                 LIMIT 1
             ");
 
@@ -189,6 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     UPDATE products
                     SET stock = ?
                     WHERE id = ?
+                      AND market_id = {$marketId}
                     LIMIT 1
                 ");
 
@@ -281,6 +286,7 @@ $stmt = $pdo->query("
         ON r.product_id = p.id
 
     WHERE p.deleted_at IS NULL
+      AND p.market_id = {$marketId}
 
     ORDER BY
         p.active DESC,

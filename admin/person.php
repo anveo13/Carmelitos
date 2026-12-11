@@ -11,6 +11,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -82,6 +84,7 @@ if ($personId) {
         FROM people
 
         WHERE id = ?
+          AND market_id = {$marketId}
 
         LIMIT 1
     ");
@@ -213,6 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             FROM teams
 
             WHERE id = ?
+              AND market_id = {$marketId}
 
             LIMIT 1
         ");
@@ -250,6 +254,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         active = ?
 
                     WHERE id = ?
+                      AND market_id = {$marketId}
 
                     LIMIT 1
                 ");
@@ -290,6 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("
                     INSERT INTO people
                     (
+                        market_id,
                         name,
                         team_id,
                         active
@@ -297,6 +303,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     VALUES
                     (
+                        {$marketId},
                         ?,
                         ?,
                         ?
@@ -361,6 +368,7 @@ $stmt = $pdo->query("
         active
 
     FROM teams
+    WHERE market_id = {$marketId}
 
     ORDER BY
         active DESC,

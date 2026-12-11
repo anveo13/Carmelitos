@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/security.php';
@@ -25,6 +27,36 @@ $purchaseId = filter_input(
 
 
 if (!$purchaseId) {
+
+    header('Location: purchases.php');
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| A COMPRA É DESTE MERCADO?
+|--------------------------------------------------------------------------
+|
+| Conferido antes de qualquer ação: compra de outro
+| mercado é tratada como se não existisse.
+|
+*/
+
+$stmt = $pdo->prepare("
+    SELECT id
+    FROM purchases
+    WHERE id = ?
+      AND market_id = {$marketId}
+    LIMIT 1
+");
+
+$stmt->execute([
+    $purchaseId
+]);
+
+if (!$stmt->fetch()) {
 
     header('Location: purchases.php');
     exit;
@@ -327,6 +359,7 @@ $stmt = $pdo->prepare("
         ON receiver.id = pay.created_by
 
     WHERE p.id = ?
+      AND p.market_id = {$marketId}
 
     LIMIT 1
 ");

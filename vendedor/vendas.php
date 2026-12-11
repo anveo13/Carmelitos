@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 $account = require_login();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -67,6 +69,7 @@ $stmt = $pdo->prepare("
         ON t.id = pe.team_id
 
     WHERE pu.created_by = ?
+      AND pu.market_id = {$marketId}
 
     ORDER BY
         pu.created_at DESC,

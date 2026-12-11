@@ -17,6 +17,8 @@
 
 require_once __DIR__ . '/database.php';
 
+require_once __DIR__ . '/context.php';
+
 
 /*
 |--------------------------------------------------------------------------
@@ -176,8 +178,16 @@ function auth_format_whatsapp(
 | CONTA LOGADA
 |--------------------------------------------------------------------------
 |
-| Busca a conta no banco a cada página: se ela foi
-| desativada ou mudou de papel, vale na hora.
+| Busca a conta e os vínculos no banco a cada página: se
+| ela foi desativada ou mudou de papel, vale na hora.
+|
+| Junto com a conta vêm o mercado em que ela está e o
+| papel dela NAQUELE mercado:
+|
+|   role          'admin', 'seller' ou null (sem mercado)
+|   market_id     mercado atual, ou null
+|   market_name, market_status,
+|   gathering_id, gathering_name, gathering_slug, church_id
 |
 | Retorna null se não houver conta logada.
 |
@@ -205,7 +215,6 @@ function auth_account(): ?array
             name,
             whatsapp,
             username,
-            role,
             is_owner
         FROM accounts
         WHERE id = ?
@@ -226,7 +235,32 @@ function auth_account(): ?array
 
         unset($_SESSION['account_id']);
 
+        return null;
+
     }
+
+
+    /*
+    | Mercado e papel. Sem nenhum mercado, a conta fica
+    | logada mas não abre nada (ver auth_no_market()).
+    */
+
+    $context =
+        context_resolve(
+            (int) $account['id'],
+            (bool) $account['is_owner']
+        );
+
+    $account += $context ?? [
+        'role' => null,
+        'market_id' => null,
+        'market_name' => null,
+        'market_status' => null,
+        'gathering_id' => null,
+        'gathering_name' => null,
+        'gathering_slug' => null,
+        'church_id' => null
+    ];
 
 
     $authAccountCache = $account;
@@ -318,7 +352,68 @@ function require_login(): array
 
     }
 
+    if ($account['market_id'] === null) {
+
+        auth_no_market($account);
+
+    }
+
     return $account;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| CONTA SEM MERCADO
+|--------------------------------------------------------------------------
+|
+| A conta existe, mas não está em nenhum mercado aberto:
+| vendedor de mercado encerrado, ou vínculo removido.
+|
+*/
+
+function auth_no_market(
+    array $account
+): void {
+
+    http_response_code(403);
+
+    $name =
+        htmlspecialchars($account['name']);
+
+    $logout =
+        htmlspecialchars(auth_url('admin/logout.php'));
+
+    echo <<<HTML
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sem acesso | Carmelito's</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: #F7F8F7; font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #183b28; }
+        main { width: min(100%, 420px); padding: 30px 26px; border-radius: 18px; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08); text-align: center; }
+        h1 { margin: 0 0 10px; font-size: 21px; }
+        p { margin: 0 0 22px; color: #708078; font-size: 14px; line-height: 1.5; }
+        a { display: inline-block; padding: 13px 22px; border-radius: 11px; background: #02511F; color: #fff; font-weight: 800; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Olá, {$name}</h1>
+        <p>
+            Sua conta não está em nenhum mercado aberto no momento.
+            Se o encontro já terminou, é isso mesmo. Se você deveria
+            ter acesso, fale com o administrador do mercado.
+        </p>
+        <a href="{$logout}">Sair</a>
+    </main>
+</body>
+</html>
+HTML;
+
+    exit;
 }
 
 
@@ -356,6 +451,15 @@ function api_require_login(): array
         auth_api_deny(
             401,
             'Sessão expirada. Entre novamente.'
+        );
+
+    }
+
+    if ($account['market_id'] === null) {
+
+        auth_api_deny(
+            403,
+            'Sua conta não está em nenhum mercado aberto.'
         );
 
     }

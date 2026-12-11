@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 $account = require_login();
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -50,6 +52,8 @@ $stmt = $pdo->query("
         ) AS debtors
 
     FROM purchases
+
+    WHERE market_id = {$marketId}
 ");
 
 $market =
@@ -72,6 +76,7 @@ $stmt = $pdo->prepare("
     FROM purchases
 
     WHERE created_by = ?
+      AND market_id = {$marketId}
 ");
 
 $stmt->execute([

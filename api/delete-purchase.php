@@ -6,6 +6,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 api_require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/payments.php';
@@ -71,6 +73,7 @@ try {
         SELECT id
         FROM purchases
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 
@@ -116,6 +119,7 @@ try {
         SET p.stock = p.stock + pi.quantity
 
         WHERE p.deleted_at IS NULL
+          AND p.market_id = {$marketId}
     ");
 
     $stmt->execute([
@@ -132,6 +136,7 @@ try {
     $stmt = $pdo->prepare("
         DELETE FROM purchase_items
         WHERE purchase_id = ?
+          AND market_id = {$marketId}
     ");
 
     $stmt->execute([
@@ -148,6 +153,7 @@ try {
     $stmt = $pdo->prepare("
         DELETE FROM purchases
         WHERE id = ?
+          AND market_id = {$marketId}
         LIMIT 1
     ");
 

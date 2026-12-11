@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/auth.php';
 
 require_admin();
 
+$marketId = market_id();
+
 require_once __DIR__ . '/../config/database.php';
 
 require_once __DIR__ . '/../config/stock.php';
@@ -60,6 +62,8 @@ $stmt = $pdo->query("
         MAX(created_at) AS last_sale
 
     FROM purchases
+
+    WHERE market_id = {$marketId}
 ");
 
 $summary =
@@ -103,6 +107,7 @@ $stmt = $pdo->query("
         FROM purchase_items pi
         WHERE pi.purchase_id = p.id
     )
+      AND p.market_id = {$marketId}
 ");
 
 $manual =
@@ -131,6 +136,8 @@ $stmt = $pdo->query("
         SUM(total) AS total
 
     FROM purchase_payments
+
+    WHERE market_id = {$marketId}
 
     GROUP BY method
 ");
@@ -187,6 +194,7 @@ $stmt = $pdo->query("
     FROM purchases
 
     WHERE status = 'paid'
+      AND market_id = {$marketId}
       AND payment_id IS NULL
 ");
 
@@ -236,6 +244,8 @@ $stmt = $pdo->query("
     LEFT JOIN accounts a
         ON a.id = p.created_by
 
+    WHERE p.market_id = {$marketId}
+
     GROUP BY
         a.id,
         a.name
@@ -269,6 +279,8 @@ $stmt = $pdo->query("
 
     LEFT JOIN accounts a
         ON a.id = pp.created_by
+
+    WHERE pp.market_id = {$marketId}
 
     GROUP BY
         a.id,
@@ -335,6 +347,8 @@ $stmt = $pdo->query("
         SUM(total) AS total
 
     FROM purchases
+
+    WHERE market_id = {$marketId}
 
     GROUP BY DATE(created_at)
 
@@ -409,6 +423,8 @@ $stmt = $pdo->query("
         GROUP BY product_id
     ) s
         ON s.product_id = p.id
+
+    WHERE p.market_id = {$marketId}
 
     ORDER BY
         sold_quantity DESC,

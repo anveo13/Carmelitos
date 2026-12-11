@@ -2,6 +2,8 @@
 
 require_once __DIR__ . '/../config/database.php';
 
+$marketId = market_id();
+
 
 /*
 |--------------------------------------------------------------------------
@@ -20,6 +22,7 @@ $stmt = $pdo->query("
     SELECT COALESCE(SUM(total), 0)
     FROM purchases
     WHERE status = 'paid'
+      AND market_id = {$marketId}
 ");
 
 $valorPago =
@@ -36,6 +39,7 @@ $stmt = $pdo->query("
     SELECT COALESCE(SUM(total), 0)
     FROM purchases
     WHERE status = 'pending'
+      AND market_id = {$marketId}
 ");
 
 $valorPendente =
@@ -52,6 +56,7 @@ $stmt = $pdo->query("
     SELECT COUNT(*)
     FROM people
     WHERE active = 1
+      AND market_id = {$marketId}
 ");
 
 $totalPessoas =
@@ -67,6 +72,7 @@ $totalPessoas =
 $stmt = $pdo->query("
     SELECT COUNT(*)
     FROM purchases
+    WHERE market_id = {$marketId}
 ");
 
 $totalCompras =
@@ -115,6 +121,7 @@ $stmt = $pdo->query("
 
     WHERE
         p.status = 'paid'
+        AND p.market_id = {$marketId}
         AND pe.active = 1
 
     ORDER BY
@@ -169,6 +176,7 @@ $stmt = $pdo->query("
 
     WHERE
         p.status = 'pending'
+        AND p.market_id = {$marketId}
         AND pe.active = 1
 
     ORDER BY
@@ -213,6 +221,7 @@ $stmt = $pdo->query("
 
     WHERE
         p.id IS NULL
+        AND pe.market_id = {$marketId}
         AND pe.active = 1
 
     ORDER BY
@@ -240,6 +249,7 @@ $stmt = $pdo->query("
         method,
         SUM(total) AS total
     FROM purchase_payments
+    WHERE market_id = {$marketId}
     GROUP BY method
 ");
 
@@ -254,6 +264,7 @@ $stmt = $pdo->query("
     SELECT COALESCE(SUM(total), 0)
     FROM purchases
     WHERE status = 'paid'
+      AND market_id = {$marketId}
       AND payment_id IS NULL
 ");
 
