@@ -10,6 +10,7 @@
 |   /acamps/                          tela de venda do Acamps
 |   /acamps/admin/purchases.php       uma tela do Acamps
 |   /sao-jose-taguatinga/segueme/...  encontro de uma paróquia
+|   /sao-jose-taguatinga/             painel da paróquia
 |
 | Este arquivo descobre o encontro pelo endereço e abre a
 | tela pedida, que continua sendo o mesmo arquivo de
@@ -98,11 +99,12 @@ if (
 
     $routeAccount = auth_account();
 
-    // Conta sem nenhum mercado aberto: não há para onde mandar.
+    // Conta sem nenhum mercado aberto nem paróquia: não há para onde mandar.
     if (
         $routeAccount !== null &&
         !$routeAccount['is_owner'] &&
-        $routeAccount['market_id'] === null
+        $routeAccount['market_id'] === null &&
+        count(context_churches((int) $routeAccount['id'])) === 0
     ) {
 
         auth_no_market($routeAccount);
@@ -198,26 +200,103 @@ if (preg_match($routeSlug, $routeSegments[0])) {
         array_slice($routeSegments, 1);
 
 
+    /*
+    | Não é encontro independente: pode ser uma paróquia.
+    */
+
+    $routeChurchId = null;
+
+    if ($routeGatheringId === null) {
+
+        $stmt = $pdo->prepare("
+            SELECT id
+            FROM churches
+            WHERE slug = ?
+              AND active = 1
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $routeSegments[0]
+        ]);
+
+        $routeChurchId =
+            $stmt->fetchColumn() ?: null;
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAINEL DA PARÓQUIA
+    |--------------------------------------------------------------------------
+    |
+    | /paroquia-cidade/               visão geral da paróquia
+    | /paroquia-cidade/encontro.php   uma tela do painel dela
+    |
+    | O nome de arquivo tem ponto, então nunca se confunde
+    | com o endereço de um encontro.
+    |
+    */
+
     if (
-        $routeGatheringId === null &&
+        $routeChurchId !== null &&
+        count($routeSegments) === 1
+    ) {
+
+        if (substr($routePath, -1) !== '/') {
+
+            header('Location: ' . $routePath . '/');
+
+            exit;
+
+        }
+
+        $_SERVER['SCRIPT_NAME'] = '/paroquia/index.php';
+
+        $_SERVER['PHP_SELF'] = '/paroquia/index.php';
+
+        require __DIR__ . '/paroquia/index.php';
+
+        exit;
+
+    }
+
+    if (
+        $routeChurchId !== null &&
+        count($routeSegments) === 2 &&
+        preg_match('/^[a-z0-9-]+\.php$/', $routeSegments[1]) &&
+        is_file(__DIR__ . '/paroquia/' . $routeSegments[1])
+    ) {
+
+        $_SERVER['SCRIPT_NAME'] = '/paroquia/' . $routeSegments[1];
+
+        $_SERVER['PHP_SELF'] = '/paroquia/' . $routeSegments[1];
+
+        require __DIR__ . '/paroquia/' . $routeSegments[1];
+
+        exit;
+
+    }
+
+
+    if (
+        $routeChurchId !== null &&
         isset($routeSegments[1]) &&
         preg_match($routeSlug, $routeSegments[1])
     ) {
 
         $stmt = $pdo->prepare("
-            SELECT g.id
-            FROM gatherings g
-            INNER JOIN churches c
-                ON c.id = g.church_id
-            WHERE c.slug = ?
-              AND g.slug = ?
-              AND c.active = 1
-              AND g.active = 1
+            SELECT id
+            FROM gatherings
+            WHERE church_id = ?
+              AND slug = ?
+              AND active = 1
             LIMIT 1
         ");
 
         $stmt->execute([
-            $routeSegments[0],
+            $routeChurchId,
             $routeSegments[1]
         ]);
 

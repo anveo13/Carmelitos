@@ -1,7 +1,20 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 a 4 concluídas (09/12 e 11/12/2026). Próxima: Etapa 5 (painel da
-paróquia).
+**Situação:** Etapas 1 a 5 concluídas (09/12 e 11/12/2026). Próxima: Etapa 6 (equipe e
+convites).
+
+O que a Etapa 5 entregou (painel da paróquia, pasta `paroquia/`):
+- Endereço `/paroquia-cidade/` (visão geral) e `/paroquia-cidade/encontro.php` (criar e
+  editar encontro, com os administradores dele). O `index.php` da raiz reconhece a
+  paróquia pelo primeiro pedaço do endereço; nome de arquivo tem ponto e nunca se confunde
+  com o endereço de um encontro.
+- `require_church_admin()` no `config/auth.php`: admin da paróquia (vínculo
+  `church_admin`) ou dono. O admin da paróquia cai nesse painel ao entrar e vê a faixa
+  "Voltar ao painel da paróquia" dentro dos encontros.
+- Quem inclui ou tira administradores DA PARÓQUIA é só o dono (painel geral). O admin da
+  paróquia cuida dos administradores dos encontros.
+- O painel existe para qualquer paróquia com admin, com ou sem plano (o plano é a Etapa 7).
+  Nome, logo e cores da paróquia ficam para a Etapa 8.
 
 O que a Etapa 4 entregou (painel geral do dono, pasta `painel/`, endereço `/painel/`):
 - `painel/index.php`: paróquias, encontros, mercado atual de cada um com vendido e a

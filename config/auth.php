@@ -336,6 +336,20 @@ function auth_home_url(): string
         return '/painel/';
     }
 
+    // Admin de paróquia: o painel da paróquia.
+    if ($account !== null) {
+
+        $churches =
+            context_churches((int) $account['id']);
+
+        if (count($churches) > 0) {
+
+            return '/' . $churches[0]['slug'] . '/';
+
+        }
+
+    }
+
     return is_admin()
         ? auth_url('admin/index.php')
         : auth_url('');
@@ -494,6 +508,131 @@ function require_owner(): array
     }
 
     return $account;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PAINEL DA PARÓQUIA: ADMIN DA PARÓQUIA OU DONO
+|--------------------------------------------------------------------------
+|
+| A paróquia vem do endereço (/paroquia-cidade/...).
+| Retorna a conta e a paróquia.
+|
+| Como o painel geral, não passa pelo require_login():
+| uma paróquia nova ainda não tem encontro nem mercado.
+|
+*/
+
+function require_church_admin(): array
+{
+    global $pdo;
+
+    $account = auth_account();
+
+    if ($account === null) {
+
+        header(
+            'Location: ' . auth_url('admin/login.php')
+        );
+
+        exit;
+
+    }
+
+
+    $churches =
+        context_churches((int) $account['id']);
+
+    $churchId = route_church_id();
+
+
+    // Aberta direto pelo arquivo: manda para o endereço da paróquia.
+    if ($churchId === null) {
+
+        if (
+            !$account['is_owner'] &&
+            count($churches) === 0 &&
+            $account['market_id'] === null
+        ) {
+
+            auth_no_market($account);
+
+        }
+
+        header(
+            'Location: ' . auth_home_url()
+        );
+
+        exit;
+
+    }
+
+
+    $church = null;
+
+    foreach ($churches as $row) {
+
+        if ((int) $row['id'] === $churchId) {
+
+            $church = $row;
+
+        }
+
+    }
+
+
+    // O dono abre o painel de qualquer paróquia.
+    if (
+        $church === null &&
+        $account['is_owner']
+    ) {
+
+        $stmt = $pdo->prepare("
+            SELECT
+                id,
+                name,
+                city,
+                slug
+            FROM churches
+            WHERE id = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $churchId
+        ]);
+
+        $church =
+            $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+    }
+
+
+    // Paróquia de outra pessoa: volta para o lugar da conta.
+    if ($church === null) {
+
+        if (
+            count($churches) === 0 &&
+            $account['market_id'] === null
+        ) {
+
+            auth_no_market($account);
+
+        }
+
+        header(
+            'Location: ' . auth_home_url()
+        );
+
+        exit;
+
+    }
+
+    return [
+        $account,
+        $church
+    ];
 }
 
 

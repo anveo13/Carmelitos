@@ -837,7 +837,7 @@ try {
             $response = request($session, $url);
 
             check(
-                $response['status'] !== 200 && strpos($response['body'], 'ZZ') === false,
+                $response['status'] !== 200 && !preg_match('/ZZ[A-D]-(Encontro|Paroquia|Mercado|Pessoa|Produto)/', $response['body']),
                 "painel: {$session} não pode abrir /{$url}"
             );
 
@@ -943,6 +943,123 @@ try {
     } else {
 
         echo "  (sem conta de dono no banco: pulei a criação de cliente pelo painel)\n";
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | 5. PAINEL DA PARÓQUIA
+    |--------------------------------------------------------------------------
+    |
+    | O admin da paróquia vê e administra todos os encontros
+    | dela num lugar só. Ninguém mais abre esse painel, e ele
+    | não alcança encontros de fora da paróquia.
+    |
+    */
+
+    echo "Painel da paróquia...\n";
+
+    $parish = 'zz-teste-paroquia/';
+
+    $overview = request('b-church', $parish);
+
+    check(
+        $overview['status'] === 200 &&
+        strpos($overview['body'], 'ZZB-Encontro') !== false &&
+        strpos($overview['body'], 'ZZA-') === false,
+        'paróquia: o admin da paróquia deveria ver os encontros dela, e só os dela'
+    );
+
+    $gatheringsBefore = $gatheringCount();
+    $membershipsBefore = $memberships();
+
+    foreach (['a-admin', 'a-seller', 'b-admin', 'b-seller'] as $session) {
+
+        foreach ([$parish, $parish . 'encontro.php', $parish . 'encontro.php?id=' . $B['gathering'], 'paroquia/index.php', 'paroquia/encontro.php'] as $url) {
+
+            $response = request($session, $url);
+
+            check(
+                $response['status'] !== 200 && !preg_match('/ZZ[A-D]-(Encontro|Paroquia|Mercado|Pessoa|Produto)/', $response['body']),
+                "paróquia: {$session} não pode abrir /{$url}"
+            );
+
+        }
+
+        request($session, $parish . 'encontro.php', ['name' => 'ZZD-Invasor', 'slug' => 'zz-teste-invasor', 'market_name' => 'X']);
+        request($session, $parish . 'encontro.php?id=' . $B['gathering'], ['name' => 'ZZ-Invadido', 'slug' => 'zz-teste-invadido', 'active' => 1]);
+        request($session, $parish . 'encontro.php?id=' . $B['gathering'], ['action' => 'add_admin', 'admin_name' => 'ZZD-Invasor', 'admin_whatsapp' => '61900000008', 'admin_password' => 'invasor123']);
+
+    }
+
+    check(
+        $gatheringCount() === $gatheringsBefore &&
+        $memberships() === $membershipsBefore &&
+        (int) $pdo->query("SELECT COUNT(*) FROM gatherings WHERE slug = 'zz-teste-invadido'")->fetchColumn() === 0,
+        'paróquia: quem não é admin da paróquia não pode criar nem alterar nada pelo painel dela'
+    );
+
+    // Endereço repetido dentro da paróquia é recusado.
+    request('b-church', $parish . 'encontro.php', ['name' => 'ZZD-Repetido', 'slug' => 'zz-teste-zzb', 'market_name' => 'X']);
+    check($gatheringCount() === $gatheringsBefore, 'paróquia: endereço repetido na mesma paróquia deveria ser recusado');
+
+    // Segundo encontro, com o primeiro mercado aberto e um admin.
+    request('b-church', $parish . 'encontro.php', ['name' => 'ZZD-Encontro', 'slug' => 'zz-teste-zzd', 'market_name' => 'ZZD-Mercado']);
+
+    $gatheringD = (int) $pdo->query("SELECT id FROM gatherings WHERE church_id = {$churchId} AND slug = 'zz-teste-zzd'")->fetchColumn();
+
+    $marketD = $gatheringD
+        ? $pdo->query("SELECT status FROM markets WHERE gathering_id = {$gatheringD}")->fetchColumn()
+        : null;
+
+    check($gatheringD > 0 && $marketD === 'open', 'paróquia: o admin da paróquia deveria criar um encontro com o mercado aberto');
+
+    check(
+        request('b-church', $B['prefix'] . 'admin/index.php')['status'] === 200 &&
+        request('b-church', $parish . 'zz-teste-zzd/admin/index.php')['status'] === 200,
+        'paróquia: o admin da paróquia deveria entrar nos dois encontros dela'
+    );
+
+    request('b-church', $parish . 'encontro.php?id=' . $gatheringD, ['action' => 'add_admin', 'admin_name' => 'ZZD-Admin', 'admin_whatsapp' => '61900000007', 'admin_password' => 'encontro123']);
+
+    $adminD = (int) $pdo->query("SELECT id FROM accounts WHERE whatsapp = '61900000007'")->fetchColumn();
+
+    check($adminD > 0, 'paróquia: o admin da paróquia deveria criar o administrador do encontro');
+
+    if ($adminD) {
+
+        login($sessionDir, 'd-admin', $adminD);
+
+        check(
+            request('d-admin', $parish . 'zz-teste-zzd/admin/index.php')['status'] === 200 &&
+            request('d-admin', $B['prefix'] . 'admin/index.php')['status'] !== 200 &&
+            request('d-admin', $parish)['status'] !== 200,
+            'paróquia: o admin de um encontro entra só no dele, não no vizinho nem no painel da paróquia'
+        );
+
+    }
+
+    // O painel da paróquia não alcança encontros de fora dela.
+    $nameBefore = $pdo->query("SELECT name FROM gatherings WHERE id = " . (int) $A['gathering'])->fetchColumn();
+
+    request('b-church', $parish . 'encontro.php?id=' . $A['gathering'], ['name' => 'ZZ-Invadido', 'slug' => 'zz-teste-zza', 'active' => 1]);
+    request('b-church', $parish . 'encontro.php?id=' . $A['gathering'], ['action' => 'add_admin', 'admin_name' => 'ZZD-Invasor', 'admin_whatsapp' => '61900000008', 'admin_password' => 'invasor123']);
+
+    check(
+        $pdo->query("SELECT name FROM gatherings WHERE id = " . (int) $A['gathering'])->fetchColumn() === $nameBefore &&
+        (int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE whatsapp = '61900000008'")->fetchColumn() === 0 &&
+        strpos(request('b-church', $parish . 'encontro.php?id=' . $A['gathering'])['body'], 'ZZA-') === false,
+        'paróquia: o painel da paróquia não pode ver nem alterar encontro de fora dela'
+    );
+
+    check(request('b-church', $A['prefix'] . 'admin/index.php')['status'] !== 200, 'paróquia: o admin da paróquia não entra em encontro de fora dela');
+    check(request('b-church', 'painel/')['status'] !== 200, 'paróquia: o admin da paróquia não abre o painel do dono');
+
+    if ($ownerId) {
+
+        check(request('owner', $parish)['status'] === 200, 'paróquia: o dono deveria abrir o painel de qualquer paróquia');
+        check(request('b-church', 'zz-teste-c/')['status'] !== 200, 'paróquia: o admin de uma paróquia não abre o painel de outra');
 
     }
 

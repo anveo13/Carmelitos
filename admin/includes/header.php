@@ -38,6 +38,36 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
     </div>
 
+<?php elseif (
+    $headerAccount['admin_level'] === 'church' &&
+    $headerAccount['church_slug'] !== null
+): ?>
+
+    <!-- Admin da paróquia dentro de um encontro dela -->
+
+    <div
+        style="
+            padding: 9px 18px;
+            background: #123d26;
+            color: #fff;
+            font-size: 13px;
+            text-align: center;
+        "
+    >
+
+        Você está em
+        <strong><?= htmlspecialchars($headerAccount['gathering_name']) ?></strong>
+        como administrador da paróquia.
+
+        <a
+            href="/<?= htmlspecialchars($headerAccount['church_slug']) ?>/"
+            style="color: #9be7b4; font-weight: 800; margin-left: 6px;"
+        >
+            ← Voltar ao painel da paróquia
+        </a>
+
+    </div>
+
 <?php endif; ?>
 
 <header class="admin-header">

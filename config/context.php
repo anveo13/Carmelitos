@@ -464,3 +464,66 @@ function market_write_blocked(): bool
         true
     );
 }
+
+
+/*
+|--------------------------------------------------------------------------
+| PARÓQUIAS QUE A CONTA ADMINISTRA
+|--------------------------------------------------------------------------
+|
+| Quem é admin de paróquia tem o painel dela
+| (/paroquia-cidade/), mesmo que ainda não exista nenhum
+| encontro.
+|
+*/
+
+function context_churches(
+    int $accountId
+): array {
+
+    global $pdo;
+
+    $stmt = $pdo->prepare("
+        SELECT
+            c.id,
+            c.name,
+            c.city,
+            c.slug
+
+        FROM memberships ms
+
+        INNER JOIN churches c
+            ON c.id = ms.church_id
+
+        WHERE ms.account_id = ?
+          AND ms.role = 'church_admin'
+          AND ms.active = 1
+          AND c.active = 1
+
+        ORDER BY c.name
+    ");
+
+    $stmt->execute([
+        $accountId
+    ]);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PARÓQUIA DO ENDEREÇO
+|--------------------------------------------------------------------------
+|
+| Guardada pelo index.php da raiz. null = a página foi
+| aberta direto pelo arquivo.
+|
+*/
+
+function route_church_id(): ?int
+{
+    return isset($GLOBALS['routeChurchId'])
+        ? (int) $GLOBALS['routeChurchId']
+        : null;
+}
