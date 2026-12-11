@@ -1,7 +1,28 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 a 6, 8 e 9 concluídas (09/12 e 11/12/2026). Falta só a 7 (planos),
-que espera as decisões do dono sobre o que bloquear e quando.
+**Situação:** as 9 etapas estão concluídas (09/12 e 11/12/2026). Em aberto: os preços
+(seção 12), a revisão jurídica dos termos e os dados de contato em `config/site.php`.
+
+O que a Etapa 7 entregou (planos), com as regras decididas em 11/12/2026:
+- **Plano paróquia** (`churches.plan = 'parish'` com `valid_until`): aviso 15 dias antes
+  (`PLAN_WARNING_DAYS`), 7 dias de tolerância depois do vencimento (`PLAN_GRACE_DAYS`) e,
+  passada a tolerância, os encontros da paróquia ficam só para consulta e recebimento de
+  pendências, como um mercado encerrado. Sem data de validade, o plano não vence.
+  Tudo em `plan_state()`, `plan_expired()` e `plan_notice()` (`config/context.php`); o
+  bloqueio é o mesmo `market_write_blocked()` do mercado encerrado.
+- Plano vencido também não deixa criar encontro, criar mercado nem reabrir. O dono nunca
+  é bloqueado e renova em `painel/church.php` (+1 mês ou +1 ano, contando da validade
+  atual, ou de hoje se já venceu).
+- **Avulso** (encontro independente, ou de paróquia sem plano): o mercado nasce liberado e
+  o dono marca "pago" em `painel/gathering.php` (`markets.paid`). É só um registro, com o
+  selo "Aguardando pagamento" no painel: NÃO bloqueia sozinho.
+- Mover um encontro para uma paróquia (ou tirar dela) em `painel/gathering.php`: muda o
+  endereço e leva mercados, vendas e pessoas junto.
+- Sem cobrança automática: o dono recebe por fora e marca no painel.
+
+A página de apresentação foi refeita no mesmo dia (`site/landing.css`): conta que o
+sistema nasceu dentro de um encontro e mostra as telas desenhadas em HTML e CSS, com dados
+de exemplo. Uma foto real entra sozinha se for salva como `assets/images/encontro.jpg`.
 
 O que a Etapa 9 entregou (apresentação e termos, pasta `site/`):
 - `site/index.php`: página do produto em `/`, para quem não está logado (quem está vai

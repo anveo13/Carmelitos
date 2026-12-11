@@ -104,6 +104,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | RENOVAR O PLANO
+    |--------------------------------------------------------------------------
+    |
+    | Soma 1 mês ou 1 ano à validade. Conta a partir da
+    | validade atual, ou de hoje se ela já venceu, e deixa a
+    | paróquia no plano paróquia.
+    |
+    */
+
+    if (
+        $isEditing &&
+        ($_POST['action'] ?? '') === 'extend'
+    ) {
+
+        $months =
+            ($_POST['months'] ?? '') === '12'
+                ? 12
+                : 1;
+
+        $base =
+            $church['valid_until'] !== null &&
+            $church['valid_until'] > date('Y-m-d')
+                ? $church['valid_until']
+                : date('Y-m-d');
+
+        $stmt = $pdo->prepare("
+            UPDATE churches
+            SET
+                plan = 'parish',
+                billing = ?,
+                valid_until = ?
+            WHERE id = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $months === 12 ? 'annual' : 'monthly',
+            date('Y-m-d', strtotime($base . ' +' . $months . ' months')),
+            $church['id']
+        ]);
+
+        header(
+            'Location: church.php?id=' . (int) $church['id'] . '&done=extended'
+        );
+
+        exit;
+
+    }
+
+
     // Administradores da paróquia.
     $adminsResult =
         $isEditing
@@ -586,6 +638,86 @@ $doneMessage =
         </button>
 
     </form>
+
+
+<?php if ($isEditing): ?>
+
+    <!-- =====================================================
+         RENOVAR
+    ====================================================== -->
+
+    <?php $planNow = plan_state($church['plan'], $church['valid_until']); ?>
+
+    <section class="panel-form">
+
+        <h2>
+            Renovar o plano
+        </h2>
+
+        <p>
+
+            <?php if ($planNow['state'] === 'none'): ?>
+
+                Esta paróquia não tem plano: os encontros dela são avulsos
+                (pagam por mercado).
+
+            <?php elseif ($church['valid_until'] === null): ?>
+
+                Plano paróquia sem data de validade: não vence.
+
+            <?php else: ?>
+
+                Válido até
+                <strong><?= date('d/m/Y', strtotime($church['valid_until'])) ?></strong>.
+
+                <?= htmlspecialchars(plan_notice($planNow)) ?>
+
+            <?php endif; ?>
+
+            Recebeu o pagamento? Some o período à validade:
+
+        </p>
+
+        <div class="panel-actions">
+
+            <?php foreach (['1' => '+ 1 mês', '12' => '+ 1 ano'] as $months => $label): ?>
+
+                <form method="POST">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= htmlspecialchars(csrf_token()) ?>"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="extend"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="months"
+                        value="<?= $months ?>"
+                    >
+
+                    <button
+                        type="submit"
+                        class="panel-button primary"
+                    >
+                        <?= $label ?>
+                    </button>
+
+                </form>
+
+            <?php endforeach; ?>
+
+        </div>
+
+    </section>
+
+<?php endif; ?>
 
 
 

@@ -279,6 +279,10 @@ function auth_account(): ?array
         'church_slug' => null,
         'route_denied' => false,
         'admin_level' => null,
+
+        'church_plan' => null,
+        'church_valid_until' => null,
+        'market_paid' => null,
         'is_current_market' => true
     ];
 
@@ -698,7 +702,9 @@ function require_church_admin(): array
                 id,
                 name,
                 city,
-                slug
+                slug,
+                plan,
+                valid_until
             FROM churches
             WHERE id = ?
             LIMIT 1
@@ -745,6 +751,20 @@ function auth_market_closed(): void
     $back =
         htmlspecialchars(auth_url('admin/markets.php'));
 
+    // O mercado está aberto, mas o plano da paróquia venceu.
+    $byPlan =
+        (auth_account()['market_status'] ?? '') === 'open';
+
+    $title =
+        $byPlan
+            ? '🔒 O plano da paróquia venceu'
+            : '🔒 Este mercado está encerrado';
+
+    $text =
+        $byPlan
+            ? 'Nada foi alterado. Com o plano vencido, os encontros da paróquia ficam só para consulta e para receber o que ficou pendente. Fale com o Carmelito\'s para renovar.'
+            : 'Nada foi alterado. Um mercado encerrado serve só para consulta e para receber o que ficou pendente. Para vender ou mudar cadastros, o mercado precisa ser reaberto ou é preciso criar o próximo.';
+
     echo <<<HTML
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -762,12 +782,9 @@ function auth_market_closed(): void
 </head>
 <body>
     <main>
-        <h1>🔒 Este mercado está encerrado</h1>
+        <h1>{$title}</h1>
         <p>
-            Nada foi alterado. Um mercado encerrado serve só para
-            consulta e para receber o que ficou pendente. Para vender
-            ou mudar cadastros, o mercado precisa ser reaberto ou é
-            preciso criar o próximo.
+            {$text}
         </p>
         <a href="{$back}">Ver os mercados</a>
     </main>
@@ -895,7 +912,9 @@ function api_require_login(): array
 
         auth_api_deny(
             403,
-            'Este mercado está encerrado: não aceita novas vendas nem alterações.'
+            ($account['market_status'] === 'open')
+                ? 'O plano da paróquia venceu: o sistema está só para consulta e recebimento de pendências.'
+                : 'Este mercado está encerrado: não aceita novas vendas nem alterações.'
         );
 
     }

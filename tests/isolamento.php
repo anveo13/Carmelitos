@@ -1546,6 +1546,158 @@ try {
     );
 
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | 9. PLANOS
+    |--------------------------------------------------------------------------
+    |
+    | Plano da paróquia: aviso antes de vencer, tolerância
+    | depois, e então só consulta e recebimento. O dono nunca é
+    | bloqueado e é quem renova. Encontro avulso não bloqueia.
+    |
+    */
+
+    echo "Planos...\n";
+
+    $setPlan = function (?string $plan, ?int $daysFromToday) use ($pdo, $churchId): void {
+
+        $pdo->prepare("UPDATE churches SET plan = ?, valid_until = ? WHERE id = ?")
+            ->execute([
+                $plan ?? 'none',
+                $daysFromToday === null ? null : date('Y-m-d', strtotime(($daysFromToday >= 0 ? '+' : '') . $daysFromToday . ' days')),
+                $churchId
+            ]);
+
+    };
+
+    $teamsB = fn () => $count('teams', $newMarket);
+
+    $newTeam = function (string $session, string $name) use ($B): array {
+
+        return request($session, $B['prefix'] . 'admin/team.php', ['name' => $name, 'active' => 1]);
+
+    };
+
+    $dashboardB = fn () => request('b-admin', $B['prefix'] . 'admin/index.php')['body'];
+
+    // Em dia, e plano sem data: nada muda.
+    $setPlan('parish', 60);
+    $before = $teamsB();
+    $newTeam('b-admin', 'ZZB-Plano-1');
+    check($teamsB() === $before + 1 && strpos($dashboardB(), 'plan-notice') === false, 'planos: plano em dia não avisa nem bloqueia');
+
+    $setPlan('parish', null);
+    $newTeam('b-admin', 'ZZB-Plano-2');
+    check($teamsB() === $before + 2, 'planos: plano sem data de validade não vence');
+
+    // Vencendo: avisa, sem bloquear.
+    $setPlan('parish', 10);
+    $newTeam('b-admin', 'ZZB-Plano-3');
+    check(
+        $teamsB() === $before + 3 &&
+        strpos($dashboardB(), 'vence em 10 dias') !== false &&
+        strpos(request('b-church', $parish)['body'], 'vence em 10 dias') !== false,
+        'planos: perto do vencimento deveria avisar o admin do encontro e o da paróquia, sem bloquear'
+    );
+
+    // Vencido dentro da tolerância: avisa, ainda funciona.
+    $setPlan('parish', -3);
+    $newTeam('b-admin', 'ZZB-Plano-4');
+    check(
+        $teamsB() === $before + 4 && strpos($dashboardB(), 'O plano da paróquia venceu em') !== false,
+        'planos: na tolerância deveria avisar e continuar funcionando'
+    );
+
+    // Tolerância acabou: só consulta e recebimento.
+    $setPlan('parish', -8);
+
+    $gatheringsNow = $gatheringCount();
+    $marketsNow = (int) $pdo->query("SELECT COUNT(*) FROM markets")->fetchColumn();
+
+    check($newTeam('b-admin', 'ZZB-Plano-5')['status'] === 403, 'planos: plano vencido deveria recusar cadastro');
+    check($newTeam('b-church', 'ZZB-Plano-5')['status'] === 403, 'planos: plano vencido também bloqueia o admin da paróquia');
+    check(request('e-seller', $B['prefix'] . 'api/purchases.php', ['person_id' => 1, 'status' => 'pending', 'items' => [['product_id' => 1, 'quantity' => 1]]], true)['status'] === 403, 'planos: plano vencido deveria recusar venda');
+
+    request('b-church', $parish . 'encontro.php', ['name' => 'ZZG-Encontro', 'slug' => 'zz-teste-zzg', 'market_name' => 'X']);
+    request('b-church', $prefixD . 'admin/markets.php', ['action' => 'close', 'market_id' => $marketDId]);
+    request('b-church', $prefixD . 'admin/markets.php', ['action' => 'create', 'name' => 'ZZD-Outro', 'copy_from' => 0]);
+    request('b-church', $prefixD . 'admin/markets.php', ['action' => 'reopen', 'market_id' => $marketDId]);
+
+    check(
+        $teamsB() === $before + 4 &&
+        $gatheringCount() === $gatheringsNow &&
+        (int) $pdo->query("SELECT COUNT(*) FROM markets")->fetchColumn() === $marketsNow &&
+        $status($marketDId) === 'closed',
+        'planos: plano vencido não deixa cadastrar, criar encontro, criar mercado nem reabrir'
+    );
+
+    check(
+        request('b-admin', $B['prefix'] . 'admin/report.php')['status'] === 200 &&
+        request('b-admin', $B['prefix'] . 'api/person-payment.php', ['person_id' => $B['person'], 'payment_method' => 'cash'], true)['status'] !== 403 &&
+        strpos($dashboardB(), 'só consulta e recebimento') !== false,
+        'planos: plano vencido ainda deixa consultar e receber pendências, e avisa'
+    );
+
+    // Quem não é dono não renova, não marca pagamento nem move encontro.
+    foreach (['b-admin', 'b-church', 'a-admin'] as $session) {
+
+        request($session, 'painel/church.php?id=' . $churchId, ['action' => 'extend', 'months' => 12]);
+        request($session, 'painel/gathering.php?id=' . $A['gathering'], ['action' => 'toggle_paid', 'market_id' => $A['market']]);
+        request($session, 'painel/gathering.php?id=' . $A['gathering'], ['action' => 'move', 'church_id' => $churchId]);
+
+    }
+
+    check(
+        $pdo->query("SELECT valid_until FROM churches WHERE id = {$churchId}")->fetchColumn() === date('Y-m-d', strtotime('-8 days')) &&
+        (int) $pdo->query("SELECT paid FROM markets WHERE id = " . (int) $A['market'])->fetchColumn() === 0 &&
+        $pdo->query("SELECT church_id FROM gatherings WHERE id = " . (int) $A['gathering'])->fetchColumn() === null,
+        'planos: só o dono renova o plano, marca pagamento e move encontro'
+    );
+
+    if ($ownerId) {
+
+        // O dono não é bloqueado, e renova.
+        $newTeam('owner', 'ZZB-Plano-Dono');
+        check($teamsB() === $before + 5, 'planos: o dono não é bloqueado pelo plano vencido');
+
+        request('owner', 'painel/church.php?id=' . $churchId, ['action' => 'extend', 'months' => 12]);
+
+        check(
+            $pdo->query("SELECT valid_until FROM churches WHERE id = {$churchId}")->fetchColumn() === date('Y-m-d', strtotime('+12 months')),
+            'planos: renovar por 1 ano deveria contar a partir de hoje quando o plano já venceu'
+        );
+
+        $newTeam('b-admin', 'ZZB-Plano-6');
+        check($teamsB() === $before + 6 && strpos($dashboardB(), 'plan-notice') === false, 'planos: depois de renovar, tudo volta a funcionar');
+
+        // Avulso: o dono marca o pagamento do mercado.
+        request('owner', 'painel/gathering.php?id=' . $A['gathering'], ['action' => 'toggle_paid', 'market_id' => $A['market']]);
+        check((int) $pdo->query("SELECT paid FROM markets WHERE id = " . (int) $A['market'])->fetchColumn() === 1, 'planos: o dono deveria marcar o mercado avulso como pago');
+
+        // Mover o encontro independente para a paróquia: muda o endereço, os dados vão junto.
+        request('owner', 'painel/gathering.php?id=' . $A['gathering'], ['action' => 'move', 'church_id' => $churchId]);
+
+        $moved = request('a-admin', $parish . 'zz-teste-zza/admin/people.php');
+
+        check(
+            (int) $pdo->query("SELECT church_id FROM gatherings WHERE id = " . (int) $A['gathering'])->fetchColumn() === $churchId &&
+            $moved['status'] === 200 &&
+            strpos($moved['body'], 'ZZA-') !== false &&
+            request('a-admin', $A['prefix'] . 'admin/people.php')['status'] === 404 &&
+            strpos(request('b-church', $parish)['body'], 'ZZA-Encontro') !== false,
+            'planos: encontro movido deveria abrir no endereço da paróquia, com os dados dele, e aparecer no painel dela'
+        );
+
+    } else {
+
+        echo "  (sem conta de dono no banco: pulei renovar, marcar pagamento e mover)\n";
+
+        $setPlan('none', null);
+
+    }
+
+
     /*
     | Diagnóstico (ISOLAMENTO_DIAG=1): roda os mesmos POSTs como o
     | próprio dono dos dados e mostra quais têm efeito. Serve para

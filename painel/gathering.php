@@ -101,7 +101,8 @@ if ($gathering['church_id'] !== null) {
             id,
             name,
             city,
-            slug
+            slug,
+            plan
         FROM churches
         WHERE id = ?
         LIMIT 1
@@ -156,6 +157,125 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Solicitação inválida.');
 
     }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | PAGAMENTO DO MERCADO (encontro avulso)
+        |--------------------------------------------------------------------------
+        |
+        | O dono marca quando recebeu. É só um registro: o
+        | mercado avulso nasce liberado e não bloqueia sozinho.
+        |
+        */
+
+        if (
+            $isEditing &&
+            ($_POST['action'] ?? '') === 'toggle_paid'
+        ) {
+
+            $stmt = $pdo->prepare("
+                UPDATE markets
+                SET paid = 1 - paid
+                WHERE id = ?
+                  AND gathering_id = ?
+                LIMIT 1
+            ");
+
+            $stmt->execute([
+                (int) ($_POST['market_id'] ?? 0),
+                $gathering['id']
+            ]);
+
+            header(
+                'Location: gathering.php?id=' . (int) $gathering['id'] . '&done=saved'
+            );
+
+            exit;
+
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | MOVER O ENCONTRO PARA UMA PARÓQUIA (ou tirar dela)
+        |--------------------------------------------------------------------------
+        |
+        | Para quando a paróquia contrata depois. Muda o endereço
+        | do encontro: /encontro vira /paroquia-cidade/encontro.
+        | Os mercados, as vendas e as pessoas vão junto.
+        |
+        */
+
+        if (
+            $isEditing &&
+            ($_POST['action'] ?? '') === 'move'
+        ) {
+
+            $targetChurchId =
+                (int) ($_POST['church_id'] ?? 0) ?: null;
+
+            $targetExists = true;
+
+            if ($targetChurchId !== null) {
+
+                $stmt = $pdo->prepare("
+                    SELECT COUNT(*)
+                    FROM churches
+                    WHERE id = ?
+                ");
+
+                $stmt->execute([
+                    $targetChurchId
+                ]);
+
+                $targetExists =
+                    (int) $stmt->fetchColumn() === 1;
+
+            }
+
+            // O endereço do encontro não pode repetir no lugar de destino.
+            $moveError =
+                !$targetExists
+                    ? 'Paróquia não encontrada.'
+                    : panel_slug_error(
+                        $pdo,
+                        $gathering['slug'],
+                        'gathering',
+                        $targetChurchId,
+                        (int) $gathering['id']
+                    );
+
+            if ($moveError === '') {
+
+                $stmt = $pdo->prepare("
+                    UPDATE gatherings
+                    SET church_id = ?
+                    WHERE id = ?
+                    LIMIT 1
+                ");
+
+                $stmt->execute([
+                    $targetChurchId,
+                    $gathering['id']
+                ]);
+
+                header(
+                    'Location: gathering.php?id=' . (int) $gathering['id'] . '&done=moved'
+                );
+
+                exit;
+
+            }
+
+            // O destino já tem um encontro com esse endereço (ou não existe).
+        header(
+            'Location: gathering.php?id=' . (int) $gathering['id'] . '&done=move_refused'
+        );
+
+        exit;
+
+        }
 
 
     // Administradores do encontro.
@@ -347,7 +467,8 @@ if ($isEditing) {
         SELECT
             id,
             name,
-            status
+            status,
+            paid
         FROM markets
         WHERE gathering_id = ?
         ORDER BY
@@ -372,6 +493,23 @@ $statusLabels = [
 
 $doneMessage =
     PANEL_DONE_MESSAGES[$_GET['done'] ?? ''] ?? '';
+
+
+    // Avulso = sem paróquia, ou paróquia sem plano: paga por mercado.
+    $isAvulso =
+        $church === null ||
+        $church['plan'] !== 'parish';
+
+    // Paróquias para onde o encontro pode ser movido.
+    $allChurches =
+        $pdo->query("
+            SELECT
+                id,
+                name,
+                city
+            FROM churches
+            ORDER BY name
+        ")->fetchAll(PDO::FETCH_ASSOC);
 
 ?>
 
@@ -640,19 +778,140 @@ $doneMessage =
 
                 <div class="panel-list-row">
 
-                    <strong>
-                        <?= htmlspecialchars($market['name']) ?>
-                    </strong>
+                    <div>
 
-                    <span class="panel-badge <?= $market['status'] === 'open' ? '' : 'muted' ?>">
-                        <?= $statusLabels[$market['status']] ?>
-                    </span>
+                        <strong>
+                            <?= htmlspecialchars($market['name']) ?>
+                        </strong>
+
+                        <span class="panel-badge <?= $market['status'] === 'open' ? '' : 'muted' ?>">
+                            <?= $statusLabels[$market['status']] ?>
+                        </span>
+
+                        <?php if ($isAvulso): ?>
+
+                            <span class="panel-badge <?= $market['paid'] ? '' : 'warning' ?>">
+                                <?= $market['paid'] ? '💰 Pago' : '⏳ Aguardando pagamento' ?>
+                            </span>
+
+                        <?php endif; ?>
+
+                    </div>
+
+                    <?php if ($isAvulso): ?>
+
+                        <form method="POST">
+
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="<?= htmlspecialchars(csrf_token()) ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="toggle_paid"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="market_id"
+                                value="<?= (int) $market['id'] ?>"
+                            >
+
+                            <button
+                                type="submit"
+                                class="panel-button"
+                            >
+                                <?= $market['paid'] ? 'Desmarcar pagamento' : 'Marcar como pago' ?>
+                            </button>
+
+                        </form>
+
+                    <?php endif; ?>
 
                 </div>
 
             <?php endforeach; ?>
 
         </section>
+
+
+        <!-- =================================================
+             MOVER PARA UMA PARÓQUIA
+        ================================================== -->
+
+        <form
+            method="POST"
+            class="panel-form"
+            onsubmit="return confirm('Mover o encontro? O endereço dele muda, e os links e favoritos antigos param de funcionar.');"
+        >
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= htmlspecialchars(csrf_token()) ?>"
+            >
+
+            <input
+                type="hidden"
+                name="action"
+                value="move"
+            >
+
+            <h2>
+                Paróquia do encontro
+            </h2>
+
+            <p>
+                Para quando a paróquia contrata depois: o encontro passa a aparecer
+                no painel dela e a seguir o plano dela. Os mercados, as vendas e as
+                pessoas vão junto. <strong>O endereço muda.</strong>
+            </p>
+
+            <div class="panel-fields">
+
+                <div class="panel-field">
+
+                    <label for="moveChurch">
+                        Paróquia
+                    </label>
+
+                    <select
+                        id="moveChurch"
+                        name="church_id"
+                    >
+
+                        <option value="0">
+                            Nenhuma (encontro independente)
+                        </option>
+
+                        <?php foreach ($allChurches as $option): ?>
+
+                            <option
+                                value="<?= (int) $option['id'] ?>"
+                                <?= (int) $option['id'] === (int) $gathering['church_id'] ? 'selected' : '' ?>
+                            >
+                                <?= htmlspecialchars($option['name'] . ' · ' . $option['city']) ?>
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <button
+                type="submit"
+                class="panel-button"
+            >
+                Mover encontro
+            </button>
+
+        </form>
 
 
         <!-- =================================================

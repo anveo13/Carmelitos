@@ -165,6 +165,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         } elseif (
             !$isEditing &&
+            !$account['is_owner'] &&
+            plan_state($church['plan'] ?? null, $church['valid_until'] ?? null)['state'] === 'expired'
+        ) {
+
+            $error = 'O plano da paróquia venceu: não dá para criar encontros. Fale com o Carmelito\'s para renovar.';
+
+        } elseif (
+            !$isEditing &&
             $marketName === ''
         ) {
 

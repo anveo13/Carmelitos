@@ -156,6 +156,9 @@ $gatherings = $pdo->query("
         g.active,
 
         c.slug AS church_slug
+        ,
+
+        c.plan AS church_plan
 
     FROM gatherings g
 
@@ -185,6 +188,7 @@ $markets = $pdo->query("
         m.gathering_id,
         m.name,
         m.status,
+        m.paid,
 
         (
             SELECT COALESCE(SUM(p.total), 0)
@@ -357,6 +361,17 @@ function panel_gathering_row(
                     </span>
 
                     · vendido <?= money((float) $market['sold']) ?>
+
+                    <?php if (
+                        $gathering['church_plan'] !== 'parish' &&
+                        !$market['paid']
+                    ): ?>
+
+                        <span class="panel-badge warning">
+                            ⏳ Aguardando pagamento
+                        </span>
+
+                    <?php endif; ?>
                     · a receber <?= money((float) $market['pending']) ?>
 
                     <?= $marketCount > 1
@@ -569,10 +584,26 @@ function panel_gathering_row(
                             · válido até
                             <?= date('d/m/Y', strtotime($church['valid_until'])) ?>
 
-                            <?php if ($church['valid_until'] < date('Y-m-d')): ?>
+                            <?php
+
+                            $planBadges = [
+                                'warning' => 'Vence em breve',
+                                'grace' => 'Vencido (na tolerância)',
+                                'expired' => 'Vencido: só consulta'
+                            ];
+
+                            $planState =
+                                plan_state(
+                                    $church['plan'],
+                                    $church['valid_until']
+                                )['state'];
+
+                            ?>
+
+                            <?php if (isset($planBadges[$planState])): ?>
 
                                 <span class="panel-badge warning">
-                                    Vencido
+                                    <?= $planBadges[$planState] ?>
                                 </span>
 
                             <?php endif; ?>

@@ -590,6 +590,12 @@ const PANEL_DONE_MESSAGES = [
 
     'saved' => '✅ Alterações salvas.',
 
+    'moved' => '✅ Encontro movido. O endereço dele mudou: avise quem usa.',
+
+    'move_refused' => '⚠️ Não foi possível mover: no destino já existe um encontro (ou uma paróquia) com esse endereço. Mude o endereço do encontro e tente de novo.',
+
+    'extended' => '✅ Validade do plano renovada.',
+
     'admin_added' => '✅ Administrador criado. Passe o WhatsApp e a senha para a pessoa.',
 
     'admin_existing' => '✅ Essa pessoa já tinha conta na plataforma: ganhou o acesso e entra com a senha que já usa.',

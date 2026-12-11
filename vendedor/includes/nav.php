@@ -263,6 +263,27 @@ $sellerNavItems = [
 <?php endif; ?>
 
 
+<?php if (plan_current()['state'] === 'expired'): ?>
+
+    <div
+        style="
+            padding: 11px 16px;
+            background: #fff0ed;
+            border-bottom: 1px solid #f3c9bd;
+            color: #a63f22;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        "
+    >
+        ⏰ O plano da paróquia venceu: não dá para lançar novas vendas,
+        só receber o que ficou pendente. Avise o administrador.
+    </div>
+
+<?php endif; ?>
+
+
 <script>
 
 // No celular, deixa o item ativo visível no menu.

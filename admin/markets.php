@@ -202,6 +202,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $error = 'Dê um nome para o novo mercado (ex.: 2027).';
 
+        } elseif (plan_expired()) {
+
+            $error = 'O plano da paróquia venceu: não dá para criar mercados. Fale com o Carmelito\'s para renovar.';
+
         } elseif (market_open_exists($pdo, $gatheringId)) {
 
             $error = 'Encerre o mercado aberto antes de criar o próximo.';
@@ -404,6 +408,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!market_can('reopen')) {
 
             $error = 'Só o administrador da paróquia ou o dono da plataforma reabre um mercado.';
+
+        } elseif (plan_expired()) {
+
+            $error = 'O plano da paróquia venceu: não dá para reabrir mercados. Fale com o Carmelito\'s para renovar.';
 
         } elseif ($market['status'] !== 'closed') {
 

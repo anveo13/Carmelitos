@@ -69,3 +69,34 @@
     </div>
 
 </header>
+
+
+<?php
+
+// Aviso do plano: vencendo, na tolerância ou vencido.
+$parishPlan =
+    plan_state(
+        $church['plan'] ?? null,
+        $church['valid_until'] ?? null
+    );
+
+$parishPlanNotice = plan_notice($parishPlan);
+
+?>
+
+<?php if ($parishPlanNotice !== ''): ?>
+
+    <div
+        style="
+            padding: 11px 18px;
+            background: <?= $parishPlan['state'] === 'warning' ? '#FFF3DF' : '#fff0ed' ?>;
+            color: <?= $parishPlan['state'] === 'warning' ? '#6b4a10' : '#a63f22' ?>;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        "
+    >
+        ⏰ <?= htmlspecialchars($parishPlanNotice) ?>
+    </div>
+
+<?php endif; ?>

@@ -467,6 +467,34 @@ $headerBranding = branding_current();
 <?php endif; ?>
 
 
+
+
+<!-- =====================================================
+     AVISO: PLANO DA PARÓQUIA VENCENDO OU VENCIDO
+====================================================== -->
+
+<?php $headerPlanNotice = plan_notice(plan_current()); ?>
+
+<?php if ($headerPlanNotice !== ''): ?>
+
+    <div
+        class="plan-notice"
+        style="
+            padding: 11px 18px;
+            background: <?= plan_current()['state'] === 'warning' ? '#FFF3DF' : '#fff0ed' ?>;
+            border-bottom: 1px solid <?= plan_current()['state'] === 'warning' ? '#f0d9ad' : '#f3c9bd' ?>;
+            color: <?= plan_current()['state'] === 'warning' ? '#6b4a10' : '#a63f22' ?>;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        "
+    >
+        ⏰ <?= htmlspecialchars($headerPlanNotice) ?>
+    </div>
+
+<?php endif; ?>
+
+
 <!-- =====================================================
      CENTRALIZAR ITEM ATIVO NO MENU MOBILE
 ====================================================== -->

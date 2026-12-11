@@ -53,6 +53,18 @@ function context_markets(
             FROM churches c
             WHERE c.id = g.church_id
         ) AS church_slug
+    ,
+    (
+        SELECT c.plan
+        FROM churches c
+        WHERE c.id = g.church_id
+    ) AS church_plan,
+    (
+        SELECT c.valid_until
+        FROM churches c
+        WHERE c.id = g.church_id
+    ) AS church_valid_until,
+    m.paid AS market_paid
     ";
 
 
@@ -442,8 +454,15 @@ function market_write_blocked(): bool
 
     if (
         $account === null ||
-        $account['market_status'] === 'open' ||
         ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+    ) {
+        return false;
+    }
+
+    // Mercado encerrado ou plano da paróquia vencido: só consulta.
+    if (
+        $account['market_status'] === 'open' &&
+        !plan_expired()
     ) {
         return false;
     }
@@ -488,7 +507,9 @@ function context_churches(
             c.id,
             c.name,
             c.city,
-            c.slug
+            c.slug,
+            c.plan,
+            c.valid_until
 
         FROM memberships ms
 
@@ -526,4 +547,192 @@ function route_church_id(): ?int
     return isset($GLOBALS['routeChurchId'])
         ? (int) $GLOBALS['routeChurchId']
         : null;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PLANO DA PARÓQUIA
+|--------------------------------------------------------------------------
+|
+| A paróquia com "plano paróquia" tem uma validade. Depois
+| dela ainda há alguns dias de tolerância; passada a
+| tolerância, os encontros dela ficam só para consulta e
+| recebimento de pendências, como um mercado encerrado.
+|
+| Encontro independente, ou de paróquia sem plano, é
+| "avulso": paga por mercado, nasce liberado e o dono
+| marca quando recebeu (markets.paid). Não bloqueia sozinho.
+|
+| Paróquia com plano e SEM data de validade não vence.
+|
+*/
+
+// Dias em que tudo continua funcionando depois do vencimento.
+const PLAN_GRACE_DAYS = 7;
+
+// Com quantos dias de antecedência o aviso aparece.
+const PLAN_WARNING_DAYS = 15;
+
+
+/*
+|--------------------------------------------------------------------------
+| SITUAÇÃO DE UM PLANO
+|--------------------------------------------------------------------------
+|
+| state:
+|   'none'     não tem plano paróquia (avulso)
+|   'ok'       em dia
+|   'warning'  vence nos próximos PLAN_WARNING_DAYS dias
+|   'grace'    venceu, mas ainda na tolerância
+|   'expired'  venceu e a tolerância acabou: só consulta
+|
+| days       dias até o vencimento (negativo se já venceu)
+| blocks_on  dia em que passa a ser só consulta
+|
+*/
+
+function plan_state(
+    ?string $plan,
+    ?string $validUntil
+): array {
+
+    $state = [
+        'state' => $plan === 'parish' ? 'ok' : 'none',
+        'valid_until' => $validUntil,
+        'days' => null,
+        'blocks_on' => null
+    ];
+
+    if (
+        $plan !== 'parish' ||
+        $validUntil === null
+    ) {
+        return $state;
+    }
+
+
+    $today =
+        new DateTimeImmutable('today');
+
+    $expires =
+        new DateTimeImmutable($validUntil);
+
+    $days =
+        (int) $today->diff($expires)->format('%r%a');
+
+    $state['days'] = $days;
+
+    $state['blocks_on'] =
+        $expires
+            ->modify('+' . (PLAN_GRACE_DAYS + 1) . ' days')
+            ->format('Y-m-d');
+
+
+    if ($days < -PLAN_GRACE_DAYS) {
+
+        $state['state'] = 'expired';
+
+    } elseif ($days < 0) {
+
+        $state['state'] = 'grace';
+
+    } elseif ($days <= PLAN_WARNING_DAYS) {
+
+        $state['state'] = 'warning';
+
+    }
+
+    return $state;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PLANO DO ENCONTRO EM QUE A CONTA ESTÁ
+|--------------------------------------------------------------------------
+*/
+
+function plan_current(): array
+{
+    $account = auth_account();
+
+    return plan_state(
+        $account['church_plan'] ?? null,
+        $account['church_valid_until'] ?? null
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PLANO VENCIDO BLOQUEIA ESTA CONTA?
+|--------------------------------------------------------------------------
+|
+| O dono da plataforma nunca é bloqueado: é ele quem
+| acerta a situação.
+|
+*/
+
+function plan_expired(): bool
+{
+    $account = auth_account();
+
+    return
+        $account !== null &&
+        !$account['is_owner'] &&
+        plan_current()['state'] === 'expired';
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| AVISO SOBRE O PLANO
+|--------------------------------------------------------------------------
+|
+| Texto para a faixa de aviso, ou '' se não há o que avisar.
+|
+*/
+
+function plan_notice(
+    array $plan
+): string {
+
+    $date = fn (?string $day) =>
+        $day !== null
+            ? date('d/m/Y', strtotime($day))
+            : '';
+
+    if ($plan['state'] === 'warning') {
+
+        return
+            (
+                $plan['days'] === 0
+                    ? 'O plano da paróquia vence hoje'
+                    : 'O plano da paróquia vence em ' . $plan['days'] .
+                      ($plan['days'] === 1 ? ' dia' : ' dias')
+            ) .
+            ' (' . $date($plan['valid_until']) . '). Fale com o Carmelito\'s para renovar.';
+
+    }
+
+    if ($plan['state'] === 'grace') {
+
+        return
+            'O plano da paróquia venceu em ' . $date($plan['valid_until']) .
+            '. Tudo continua funcionando até ' .
+            $date(date('Y-m-d', strtotime($plan['blocks_on'] . ' -1 day'))) .
+            '; depois fica só para consulta e recebimento de pendências.';
+
+    }
+
+    if ($plan['state'] === 'expired') {
+
+        return
+            'O plano da paróquia venceu em ' . $date($plan['valid_until']) .
+            ': só consulta e recebimento de pendências. Fale com o Carmelito\'s para renovar.';
+
+    }
+
+    return '';
 }
