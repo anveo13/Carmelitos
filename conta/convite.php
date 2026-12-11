@@ -661,6 +661,11 @@ if (
                     Aceitar convite e entrar
                 </button>
 
+                <p class="account-help">
+                    Ao aceitar, você concorda com os
+                    <a href="/termos">termos de uso e privacidade</a>.
+                </p>
+
             <?php endif; ?>
 
         </form>

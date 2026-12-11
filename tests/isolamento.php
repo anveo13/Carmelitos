@@ -1519,6 +1519,34 @@ try {
 
 
     /*
+    |--------------------------------------------------------------------------
+    | 8. APRESENTAÇÃO E TERMOS
+    |--------------------------------------------------------------------------
+    */
+
+    echo "Apresentação e termos...\n";
+
+    $landing = request($anonymous('anon-7'), '');
+
+    check(
+        $landing['status'] === 200 &&
+        strpos($landing['body'], '/admin/login.php') !== false &&
+        strpos($landing['body'], '/termos') !== false &&
+        strpos($landing['body'], 'ZZ') === false,
+        'apresentação: quem não está logado deveria ver a página do produto, com o botão de entrar'
+    );
+
+    check(request('a-admin', '')['status'] === 302, 'apresentação: quem está logado deveria ir direto para o lugar dele');
+
+    check(
+        request('anon-7', 'termos')['status'] === 200 &&
+        request('anon-7', 'site/site.css')['status'] === 200 &&
+        request('anon-7', 'admin/login.php')['status'] === 200,
+        'apresentação: os termos, o estilo e o login deveriam abrir sem estar logado'
+    );
+
+
+    /*
     | Diagnóstico (ISOLAMENTO_DIAG=1): roda os mesmos POSTs como o
     | próprio dono dos dados e mostra quais têm efeito. Serve para
     | conferir que os campos enviados acima estão certos.

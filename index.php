@@ -88,7 +88,7 @@ function route_not_found(): void
 |--------------------------------------------------------------------------
 |
 | Logado: vai para o lugar da conta (encontro, painel da
-| paróquia ou painel geral). Senão: login.
+| paróquia ou painel geral). Senão: a página de apresentação.
 |
 */
 
@@ -101,9 +101,12 @@ if (
 
     if ($routeAccount === null) {
 
-        header(
-            'Location: ' . auth_url('admin/login.php')
-        );
+        // Quem não está logado vê a apresentação do Carmelito's.
+        $_SERVER['SCRIPT_NAME'] = '/site/index.php';
+
+        $_SERVER['PHP_SELF'] = '/site/index.php';
+
+        require __DIR__ . '/site/index.php';
 
         exit;
 
@@ -164,6 +167,25 @@ if (preg_match('#^/convite/([a-f0-9]{1,64})/?$#', $routePath, $routeMatch)) {
     $_SERVER['PHP_SELF'] = '/conta/convite.php';
 
     require __DIR__ . '/conta/convite.php';
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| TERMOS DE USO E PRIVACIDADE
+|--------------------------------------------------------------------------
+*/
+
+if (rtrim($routePath, '/') === '/termos') {
+
+    $_SERVER['SCRIPT_NAME'] = '/site/termos.php';
+
+    $_SERVER['PHP_SELF'] = '/site/termos.php';
+
+    require __DIR__ . '/site/termos.php';
 
     exit;
 

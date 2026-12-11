@@ -10,8 +10,8 @@ SERVIDOR=root@187.77.225.166
 CHAVE=~/.ssh/2n-vps
 PASTA=/opt/2n/carmelitos
 
-if [ -n "$(git status --porcelain -- admin api assets config conta painel paroquia vendedor index.php)" ]; then
-    echo "Há mudanças sem commit em admin/api/assets/config/conta/painel/paroquia/vendedor/index.php. Faça o commit antes."
+if [ -n "$(git status --porcelain -- admin api assets config conta painel paroquia site vendedor index.php)" ]; then
+    echo "Há mudanças sem commit em admin/api/assets/config/conta/painel/paroquia/site/vendedor/index.php. Faça o commit antes."
     exit 1
 fi
 
@@ -23,7 +23,7 @@ if [ $# -ge 1 ]; then
 fi
 
 # 2) Código do último commit
-git archive --format=tar HEAD admin api assets config conta painel paroquia vendedor index.php \
+git archive --format=tar HEAD admin api assets config conta painel paroquia site vendedor index.php \
     | ssh -i $CHAVE $SERVIDOR "tar xf - -C $PASTA && chown -R root:82 $PASTA && chmod -R g+rX $PASTA"
 
 echo "Publicado: $(git log -1 --format='%h %s')"

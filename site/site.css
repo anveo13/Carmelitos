@@ -1,0 +1,342 @@
+/* =========================================
+   PÁGINA DE APRESENTAÇÃO E TERMOS
+   ========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+
+    background: #fff;
+
+    color: #183b28;
+
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        Arial,
+        sans-serif;
+
+    line-height: 1.5;
+}
+
+a {
+    color: #02511F;
+}
+
+.site-width {
+    width: min(1000px, calc(100% - 36px));
+
+    margin: 0 auto;
+}
+
+
+/* =========================================
+   TOPO
+   ========================================= */
+
+.site-top {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 14px;
+
+    padding: 16px 0;
+}
+
+.site-brand {
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    color: #fff;
+
+    font-size: 19px;
+
+    font-weight: 800;
+
+    text-decoration: none;
+}
+
+.site-brand img {
+    width: 42px;
+
+    height: 42px;
+
+    border-radius: 10px;
+
+    object-fit: cover;
+}
+
+.site-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    min-height: 46px;
+
+    padding: 0 22px;
+
+    border-radius: 11px;
+
+    background: #fff;
+
+    color: #02511F;
+
+    font-size: 15px;
+
+    font-weight: 800;
+
+    text-decoration: none;
+}
+
+.site-button.ghost {
+    border: 2px solid rgba(255, 255, 255, 0.75);
+
+    background: transparent;
+
+    color: #fff;
+}
+
+.site-button.green {
+    background: #02511F;
+
+    color: #fff;
+}
+
+
+/* =========================================
+   CHAMADA
+   ========================================= */
+
+.site-hero {
+    background:
+        linear-gradient(
+            160deg,
+            #02511F 0%,
+            #0a7a35 100%
+        );
+
+    color: #fff;
+}
+
+.site-hero-content {
+    padding: 50px 0 70px;
+
+    text-align: center;
+}
+
+.site-hero h1 {
+    margin: 0 auto 14px;
+
+    max-width: 760px;
+
+    font-size: clamp(28px, 5vw, 44px);
+
+    line-height: 1.15;
+}
+
+.site-hero p {
+    margin: 0 auto 26px;
+
+    max-width: 620px;
+
+    font-size: 18px;
+
+    opacity: 0.92;
+}
+
+.site-hero-actions {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    justify-content: center;
+
+    gap: 12px;
+}
+
+
+/* =========================================
+   SEÇÕES
+   ========================================= */
+
+.site-section {
+    padding: 56px 0;
+}
+
+.site-section.tinted {
+    background: #F4F7F5;
+}
+
+.site-section h2 {
+    margin: 0 0 8px;
+
+    text-align: center;
+
+    font-size: 28px;
+
+    color: #123d26;
+}
+
+.site-section > .site-width > p {
+    margin: 0 auto 30px;
+
+    max-width: 640px;
+
+    text-align: center;
+
+    color: #5d6b63;
+
+    font-size: 16px;
+}
+
+.site-grid {
+    display: grid;
+
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+
+    gap: 16px;
+}
+
+.site-card {
+    padding: 22px;
+
+    border: 1px solid #e1e7e3;
+
+    border-radius: 16px;
+
+    background: #fff;
+}
+
+.site-card-icon {
+    font-size: 28px;
+}
+
+.site-card h3 {
+    margin: 10px 0 6px;
+
+    font-size: 17px;
+
+    color: #123d26;
+}
+
+.site-card p {
+    margin: 0;
+
+    color: #5d6b63;
+
+    font-size: 14px;
+}
+
+.site-steps {
+    counter-reset: step;
+}
+
+.site-steps .site-card::before {
+    counter-increment: step;
+
+    content: counter(step);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 36px;
+
+    height: 36px;
+
+    border-radius: 50%;
+
+    background: #02511F;
+
+    color: #fff;
+
+    font-weight: 800;
+}
+
+.site-cta {
+    text-align: center;
+}
+
+
+/* =========================================
+   RODAPÉ
+   ========================================= */
+
+.site-footer {
+    padding: 26px 0;
+
+    border-top: 1px solid #e1e7e3;
+
+    text-align: center;
+
+    color: #7a857f;
+
+    font-size: 13px;
+}
+
+
+/* =========================================
+   TERMOS
+   ========================================= */
+
+.site-terms {
+    width: min(760px, calc(100% - 36px));
+
+    margin: 0 auto;
+
+    padding: 40px 0 60px;
+}
+
+.site-terms h1 {
+    margin: 0 0 6px;
+
+    font-size: 30px;
+
+    color: #123d26;
+}
+
+.site-terms h2 {
+    margin: 34px 0 8px;
+
+    font-size: 20px;
+
+    color: #123d26;
+}
+
+.site-terms p,
+.site-terms li {
+    color: #3c4a42;
+
+    font-size: 15px;
+}
+
+.site-terms .site-terms-meta {
+    margin: 0 0 24px;
+
+    color: #7a857f;
+
+    font-size: 13px;
+}
+
+.site-terms .site-terms-summary {
+    padding: 16px 18px;
+
+    border-radius: 14px;
+
+    background: #F4F7F5;
+}

@@ -573,6 +573,15 @@ if (
         Esqueceu a senha? Fale com o administrador do mercado.
     </p>
 
+    <p class="login-help">
+        <a
+            href="/termos"
+            style="color: #8a948e;"
+        >
+            Termos de uso e privacidade
+        </a>
+    </p>
+
 
 </main>
 

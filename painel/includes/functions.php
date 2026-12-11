@@ -21,7 +21,7 @@
 const PANEL_RESERVED_SLUGS = [
     'login', 'logout', 'sair', 'painel', 'convite', 'perfil', 'termos',
     'admin', 'api', 'assets', 'config', 'database', 'docs', 'tests',
-    'vendedor', 'paroquia', 'conta', 'index', 'index-php'
+    'vendedor', 'paroquia', 'conta', 'site', 'index', 'index-php'
 ];
 
 

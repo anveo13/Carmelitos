@@ -1,7 +1,17 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 a 6 e a 8 concluídas (09/12 e 11/12/2026). Faltam a 7 (planos, que
-espera as decisões do dono sobre o que bloquear e quando) e a 9 (apresentação e termos).
+**Situação:** Etapas 1 a 6, 8 e 9 concluídas (09/12 e 11/12/2026). Falta só a 7 (planos),
+que espera as decisões do dono sobre o que bloquear e quando.
+
+O que a Etapa 9 entregou (apresentação e termos, pasta `site/`):
+- `site/index.php`: página do produto em `/`, para quem não está logado (quem está vai
+  direto para o lugar dele). Sem cadastro aberto: botão "Entrar" e, se o WhatsApp de
+  contato estiver preenchido, "Quero usar no meu encontro".
+- `site/termos.php` em `/termos`: termos de uso e privacidade em linguagem simples,
+  ligados no login, no convite e no rodapé. É um RASCUNHO que descreve o que o sistema
+  faz; passar por alguém da área jurídica antes de vender para clientes de fora.
+- `config/site.php`: WhatsApp de contato, nome do responsável, e-mail e data dos termos.
+  O que ficar em branco não aparece.
 
 O que a Etapa 8 entregou (personalização), feita antes da 7:
 - `config/branding.php`: o encontro usa a logo e a cor dele; sem elas, as da paróquia;
