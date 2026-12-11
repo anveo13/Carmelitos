@@ -134,7 +134,7 @@ body {
 }
 
 .seller-search:focus {
-    border-color: #E69C2F;
+    border-color: var(--primary, #E69C2F);
 }
 
 

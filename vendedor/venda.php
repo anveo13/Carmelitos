@@ -11,6 +11,10 @@ require_login();
 
 $sellerNavActive = 'sell';
 
+require_once __DIR__ . '/../config/branding.php';
+
+$branding = branding_current();
+
 ?>
 
 <!DOCTYPE html>
@@ -49,8 +53,9 @@ $sellerNavActive = 'sell';
         <div class="hero-logo">
 
             <img
-                src="assets/images/logo.png"
-                alt="Carmelito's"
+                src="<?= htmlspecialchars($branding['has_logo'] ? $branding['logo_url'] : 'assets/images/logo.png') ?>"
+                alt="<?= htmlspecialchars($branding['name']) ?>"
+                <?= $branding['has_logo'] ? 'style="object-fit: contain;"' : '' ?>
             >
 
         </div>

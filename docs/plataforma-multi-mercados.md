@@ -1,6 +1,22 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 a 6 concluídas (09/12 e 11/12/2026). Próxima: Etapa 7 (planos).
+**Situação:** Etapas 1 a 6 e a 8 concluídas (09/12 e 11/12/2026). Faltam a 7 (planos, que
+espera as decisões do dono sobre o que bloquear e quando) e a 9 (apresentação e termos).
+
+O que a Etapa 8 entregou (personalização), feita antes da 7:
+- `config/branding.php`: o encontro usa a logo e a cor dele; sem elas, as da paróquia;
+  sem as da paróquia, as do Carmelito's.
+- A logo fica NO BANCO (tabela `logos`, `database/migrations/2026-12-11-logos.sql`) e é
+  entregue por `conta/logo.php`. Não usa pasta de uploads: no servidor a pasta do sistema
+  é montada só para leitura, e no banco a logo já entra no backup. Só PNG, JPG e WEBP,
+  até 500 KB, tipo conferido pelo conteúdo (SVG não entra).
+- A cor é uma só (`primary_color`), precisa ser escura (os textos por cima são brancos) e
+  gera as variações usadas pelo CSS (`branding_css()`).
+- Telas: `admin/branding.php` ("Aparência", admin do encontro) e
+  `paroquia/identidade.php` (admin da paróquia). Trocar o nome não muda o endereço.
+- Onde aparece: tela de venda inteira e menu do vendedor (cor e logo), topo do painel do
+  admin (logo e uma faixa da cor) e a tela do convite (logo). O restante do painel do
+  admin continua verde: as cores dele estão escritas dentro de cada tela.
 
 O que a Etapa 6 entregou (equipe e convites):
 - Tabela `invites` (`database/migrations/2026-12-11-invites.sql`) e `config/invites.php`.

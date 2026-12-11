@@ -6,6 +6,8 @@ require_once __DIR__ . '/../config/security.php';
 
 require_once __DIR__ . '/../config/invites.php';
 
+require_once __DIR__ . '/../config/branding.php';
+
 
 /*
 |--------------------------------------------------------------------------
@@ -53,6 +55,76 @@ if (
 ) {
 
     $invite = null;
+
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| LOGO DE QUEM CONVIDOU
+|--------------------------------------------------------------------------
+|
+| A do encontro (ou da paróquia dele); no convite de admin
+| da paróquia, a da paróquia.
+|
+*/
+
+$inviteLogo = BRANDING_DEFAULT_LOGO;
+
+if (
+    $invite !== null &&
+    $invite['type'] === 'invite'
+) {
+
+    if ($invite['role'] === 'church_admin') {
+
+        $stmt = $pdo->prepare("
+            SELECT updated_at
+            FROM logos
+            WHERE owner_type = 'church'
+              AND owner_id = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $invite['church_id']
+        ]);
+
+        $logoAt = $stmt->fetchColumn();
+
+        if ($logoAt) {
+
+            $inviteLogo =
+                branding_logo_url(
+                    'church',
+                    (int) $invite['church_id'],
+                    $logoAt
+                );
+
+        }
+
+    } else {
+
+        $stmt = $pdo->prepare("
+            SELECT COALESCE(
+                ?,
+                (SELECT gathering_id FROM markets WHERE id = ?)
+            )
+        ");
+
+        $stmt->execute([
+            $invite['gathering_id'],
+            $invite['market_id']
+        ]);
+
+        $inviteLogo =
+            branding_gathering(
+                $pdo,
+                (int) $stmt->fetchColumn()
+            )['logo_url'];
+
+    }
 
 }
 
@@ -353,8 +425,8 @@ if (
 
 
     <img
-        src="/assets/images/logo.png"
-        alt="Carmelito's"
+        src="<?= htmlspecialchars($inviteLogo) ?>"
+        alt=""
         class="account-logo"
     >
 

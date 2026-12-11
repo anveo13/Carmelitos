@@ -75,6 +75,10 @@ function cleanup(PDO $pdo): void
 
         $pdo->exec("UPDATE purchases SET payment_id = NULL WHERE market_id IN ($in)");
 
+        // Logos dos encontros e paróquias de teste.
+        $pdo->exec("DELETE l FROM logos l INNER JOIN gatherings g ON l.owner_type = 'gathering' AND l.owner_id = g.id WHERE g.slug LIKE 'zz-teste-%'");
+        $pdo->exec("DELETE l FROM logos l INNER JOIN churches c ON l.owner_type = 'church' AND l.owner_id = c.id WHERE c.slug LIKE 'zz-teste-%'");
+
         foreach ([
             'stock_movements', 'purchase_items', 'purchases', 'purchase_payments',
             'payment_fees', 'products', 'people', 'categories', 'teams'
@@ -295,6 +299,45 @@ function request(string $session, string $path, ?array $post = null, bool $json 
     return [
         'status' => (int) ($status[1] ?? 0),
         'body' => (string) $body
+    ];
+}
+
+
+
+// POST com um arquivo, como o formulário de logo envia.
+function upload(string $session, string $path, array $fields, string $fileField, string $fileName, string $bytes): array
+{
+    $fields['csrf_token'] = TEST_TOKEN;
+
+    $boundary = '----isolamento' . bin2hex(random_bytes(8));
+
+    $body = '';
+
+    foreach ($fields as $name => $value) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$name}\"\r\n\r\n{$value}\r\n";
+    }
+
+    $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$fileField}\"; filename=\"{$fileName}\"\r\n"
+        . "Content-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+
+    $response = @file_get_contents(
+        'http://127.0.0.1:' . TEST_PORT . '/' . $path,
+        false,
+        stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => "Cookie: PHPSESSID={$session}\r\nContent-Type: multipart/form-data; boundary={$boundary}\r\n",
+            'content' => $body,
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'timeout' => 20
+        ]])
+    );
+
+    preg_match('/\s(\d{3})\s/', $http_response_header[0] ?? '', $status);
+
+    return [
+        'status' => (int) ($status[1] ?? 0),
+        'body' => (string) $response
     ];
 }
 
@@ -1346,6 +1389,133 @@ try {
         check($freshCode('owner', 'painel/accounts.php') !== null, 'contas: o dono deveria gerar link de senha para qualquer conta');
 
     }
+
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | 7. APARÊNCIA (logo e cor)
+    |--------------------------------------------------------------------------
+    |
+    | Cada encontro com a sua cara; sem logo ou cor própria,
+    | vale a da paróquia. Só entra imagem de verdade, e ninguém
+    | mexe na aparência do outro.
+    |
+    */
+
+    echo "Aparência...\n";
+
+    // Uma imagem PNG válida de 1x1 pixel.
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+    $brandingB = $B['prefix'] . 'admin/branding.php';
+    $identity = $parish . 'identidade.php';
+
+    $gatheringB = (int) $B['gathering'];
+
+    $colorOf = fn (string $table, int $id) => $pdo->query("SELECT primary_color FROM {$table} WHERE id = {$id}")->fetchColumn();
+
+    $logoOf = fn (string $type, int $id) => $pdo->query("SELECT data FROM logos WHERE owner_type = '{$type}' AND owner_id = {$id}")->fetchColumn();
+
+    // Cor: inválida e clara demais são recusadas.
+    request('b-admin', $brandingB, ['action' => 'save', 'name' => 'ZZB-Encontro', 'use_color' => 1, 'color' => 'vermelho']);
+    request('b-admin', $brandingB, ['action' => 'save', 'name' => 'ZZB-Encontro', 'use_color' => 1, 'color' => '#ffffff']);
+    request('b-admin', $brandingB, ['action' => 'save', 'name' => 'ZZB-Encontro', 'use_color' => 1, 'color' => '#123456;} body{display:none']);
+    check($colorOf('gatherings', $gatheringB) === null, 'aparência: cor inválida ou clara demais deveria ser recusada');
+
+    request('b-admin', $brandingB, ['action' => 'save', 'name' => 'ZZB-Encontro Novo', 'use_color' => 1, 'color' => '#123456']);
+
+    check(
+        $colorOf('gatherings', $gatheringB) === '#123456' &&
+        $pdo->query("SELECT CONCAT(name, '|', slug) FROM gatherings WHERE id = {$gatheringB}")->fetchColumn() === 'ZZB-Encontro Novo|zz-teste-zzb',
+        'aparência: o admin deveria trocar o nome e a cor do encontro, sem mudar o endereço'
+    );
+
+    // Logo: só imagem de verdade, e pequena.
+    upload('b-admin', $brandingB, ['action' => 'logo'], 'logo', 'logo.png', 'isto não é uma imagem');
+    upload('b-admin', $brandingB, ['action' => 'logo'], 'logo', 'logo.png', '<?php echo "invasor"; ?>');
+    upload('b-admin', $brandingB, ['action' => 'logo'], 'logo', 'logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    upload('b-admin', $brandingB, ['action' => 'logo'], 'logo', 'logo.png', $png . str_repeat('x', 600 * 1024));
+    check($logoOf('gathering', $gatheringB) === false, 'aparência: arquivo que não é imagem, SVG ou imagem grande demais deveria ser recusado');
+
+    upload('b-admin', $brandingB, ['action' => 'logo'], 'logo', 'logo.png', $png);
+    check($logoOf('gathering', $gatheringB) === $png, 'aparência: o admin deveria enviar a logo do encontro');
+
+    $served = request('anon-6', 'conta/logo.php?t=gathering&id=' . $gatheringB);
+
+    check(
+        $served['status'] === 200 && $served['body'] === $png &&
+        request('anon-6', 'conta/logo.php?t=gathering&id=999999')['status'] === 302,
+        'aparência: a logo guardada deveria ser entregue, e a que não existe cair na padrão'
+    );
+
+    // A paróquia: só o admin dela mexe.
+    foreach (['b-admin', 'a-admin', 'b-seller', 'd-admin'] as $session) {
+
+        request($session, $identity, ['action' => 'save', 'name' => 'ZZ-Invadida', 'use_color' => 1, 'color' => '#111111']);
+        upload($session, $identity, ['action' => 'logo'], 'logo', 'logo.png', $png);
+
+    }
+
+    check(
+        $colorOf('churches', $churchId) === null &&
+        $logoOf('church', $churchId) === false &&
+        $pdo->query("SELECT name FROM churches WHERE id = {$churchId}")->fetchColumn() === 'ZZB-Paroquia',
+        'aparência: quem não é admin da paróquia não pode mexer na aparência dela'
+    );
+
+    request('b-church', $identity, ['action' => 'save', 'name' => 'ZZB-Paroquia', 'use_color' => 1, 'color' => '#654321']);
+    upload('b-church', $identity, ['action' => 'logo'], 'logo', 'logo.png', $png);
+
+    check(
+        $colorOf('churches', $churchId) === '#654321' && $logoOf('church', $churchId) === $png,
+        'aparência: o admin da paróquia deveria definir a cor e a logo dela'
+    );
+
+    // Dois encontros com caras diferentes: B com a dele, D herdando a da paróquia.
+    $saleB = request('b-admin', $B['prefix'])['body'];
+    $saleD = request('b-church', $prefixD)['body'];
+    $saleA = request('a-admin', $A['prefix'])['body'];
+
+    check(
+        strpos($saleB, '--primary:#123456') !== false &&
+        strpos($saleB, 't=gathering&amp;id=' . $gatheringB) !== false &&
+        strpos($saleD, '--primary:#654321') !== false &&
+        strpos($saleD, 't=church&amp;id=' . $churchId) !== false &&
+        strpos($saleA, '--primary:#') === false &&
+        strpos($saleA, 'conta/logo.php') === false,
+        'aparência: cada encontro deveria aparecer com a sua cor e logo (ou as da paróquia), e o de fora com as do sistema'
+    );
+
+    // Outro encontro não mexe na aparência deste.
+    foreach (['a-admin', 'a-seller', 'b-seller'] as $session) {
+
+        request($session, $brandingB, ['action' => 'save', 'name' => 'ZZ-Invadido', 'use_color' => 1, 'color' => '#111111']);
+        request($session, $brandingB, ['action' => 'remove_logo']);
+        request($session, $A['prefix'] . 'admin/branding.php', ['action' => 'remove_logo']);
+
+    }
+
+    check(
+        $colorOf('gatherings', $gatheringB) === '#123456' &&
+        $logoOf('gathering', $gatheringB) === $png &&
+        $pdo->query("SELECT name FROM gatherings WHERE id = {$gatheringB}")->fetchColumn() === 'ZZB-Encontro Novo',
+        'aparência: outro encontro ou um vendedor não pode mexer na aparência'
+    );
+
+    // Sem logo e sem cor próprias, o encontro volta a usar as da paróquia.
+    request('b-admin', $brandingB, ['action' => 'remove_logo']);
+    request('b-admin', $brandingB, ['action' => 'save', 'name' => 'ZZB-Encontro Novo']);
+
+    $saleB = request('b-admin', $B['prefix'])['body'];
+
+    check(
+        $logoOf('gathering', $gatheringB) === false &&
+        $colorOf('gatherings', $gatheringB) === null &&
+        strpos($saleB, '--primary:#654321') !== false &&
+        strpos($saleB, 't=church&amp;id=' . $churchId) !== false,
+        'aparência: sem logo e cor próprias, o encontro deveria usar as da paróquia'
+    );
 
 
     /*

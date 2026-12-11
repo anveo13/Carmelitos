@@ -70,7 +70,22 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
 <?php endif; ?>
 
-<header class="admin-header">
+<?php
+
+// Logo e cor do encontro (ou da paróquia, ou do Carmelito's).
+require_once __DIR__ . '/../../config/branding.php';
+
+$headerBranding = branding_current();
+
+?>
+
+<header
+    class="admin-header"
+    <?= $headerBranding['color'] !== null
+        ? 'style="border-top: 6px solid ' . htmlspecialchars($headerBranding['color']) . ';"'
+        : ''
+    ?>
+>
 
     <!-- =====================================================
          MARCA
@@ -84,7 +99,21 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         >
 
             <div class="brand-icon">
-                🛒
+
+                <?php if ($headerBranding['has_logo']): ?>
+
+                    <img
+                        src="<?= htmlspecialchars($headerBranding['logo_url']) ?>"
+                        alt=""
+                        style="width: 100%; height: 100%; object-fit: contain; border-radius: 10px; background: #fff;"
+                    >
+
+                <?php else: ?>
+
+                    🛒
+
+                <?php endif; ?>
+
             </div>
 
             <div>
@@ -293,6 +322,18 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         >
 
             🗓️ Mercados
+
+        </a>
+
+
+        <a
+            href="branding.php"
+            class="<?= $currentPage === 'branding.php'
+                ? 'active'
+                : '' ?>"
+        >
+
+            🎨 Aparência
 
         </a>
 

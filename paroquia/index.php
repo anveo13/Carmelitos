@@ -205,12 +205,23 @@ $statusLabels = [
 
         </div>
 
-        <a
-            href="encontro.php"
-            class="panel-button primary"
-        >
-            + Novo encontro
-        </a>
+        <div class="panel-actions">
+
+            <a
+                href="identidade.php"
+                class="panel-button"
+            >
+                🎨 Aparência
+            </a>
+
+            <a
+                href="encontro.php"
+                class="panel-button primary"
+            >
+                + Novo encontro
+            </a>
+
+        </div>
 
     </div>
 

@@ -19,6 +19,11 @@ $sellerNavAccount = require_login();
 
 $sellerNavActive = $sellerNavActive ?? '';
 
+// Cor do encontro (ou da paróquia): pinta a venda e este menu.
+require_once __DIR__ . '/../../config/branding.php';
+
+$sellerNavBranding = branding_current();
+
 $sellerNavItems = [
 
     'sell' => [
@@ -123,7 +128,7 @@ $sellerNavItems = [
 
     .seller-nav-links a.active {
 
-        background: #E69C2F;
+        background: var(--primary, #E69C2F);
 
         color: #fff;
     }
@@ -173,6 +178,9 @@ $sellerNavItems = [
     }
 
 </style>
+
+
+<?= branding_css($sellerNavBranding['color']) ?>
 
 
 <nav class="seller-nav">
