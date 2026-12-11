@@ -26,6 +26,7 @@
 | Vendedor:           o mercado dele, enquanto estiver aberto.
 |
 | Mercado arquivado só aparece para o dono.
+| Encontro ou paróquia inativos também só para o dono.
 |
 | Vêm primeiro os mercados em que a conta é admin, os
 | abertos e os mais novos.
@@ -102,6 +103,16 @@ function context_markets(
         WHERE ms.account_id = ?
           AND ms.active = 1
           AND m.status <> 'archived'
+          AND g.active = 1
+          AND (
+              g.church_id IS NULL
+              OR EXISTS (
+                  SELECT 1
+                  FROM churches c
+                  WHERE c.id = g.church_id
+                    AND c.active = 1
+              )
+          )
 
         UNION
 
@@ -122,6 +133,16 @@ function context_markets(
           AND ms.active = 1
           AND ms.role = 'seller'
           AND m.status = 'open'
+          AND g.active = 1
+          AND (
+              g.church_id IS NULL
+              OR EXISTS (
+                  SELECT 1
+                  FROM churches c
+                  WHERE c.id = g.church_id
+                    AND c.active = 1
+              )
+          )
 
         ORDER BY
             role = 'admin' DESC,

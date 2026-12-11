@@ -8,6 +8,38 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
 ?>
 
+
+<!-- =====================================================
+     DONO DA PLATAFORMA DENTRO DE UM ENCONTRO
+====================================================== -->
+
+<?php if ($headerAccount['is_owner']): ?>
+
+    <div
+        style="
+            padding: 9px 18px;
+            background: #123d26;
+            color: #fff;
+            font-size: 13px;
+            text-align: center;
+        "
+    >
+
+        Você está em
+        <strong><?= htmlspecialchars($headerAccount['gathering_name']) ?></strong>
+        como dono da plataforma.
+
+        <a
+            href="/painel/"
+            style="color: #9be7b4; font-weight: 800; margin-left: 6px;"
+        >
+            ← Voltar ao meu painel
+        </a>
+
+    </div>
+
+<?php endif; ?>
+
 <header class="admin-header">
 
     <!-- =====================================================

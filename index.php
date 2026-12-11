@@ -86,7 +86,8 @@ function route_not_found(): void
 | INÍCIO
 |--------------------------------------------------------------------------
 |
-| Logado: vai para o encontro da conta. Senão: login.
+| Logado: vai para o encontro da conta (o dono, para o
+| painel geral). Senão: login.
 |
 */
 
@@ -95,13 +96,57 @@ if (
     $routePath === '/index.php'
 ) {
 
+    $routeAccount = auth_account();
+
+    // Conta sem nenhum mercado aberto: não há para onde mandar.
+    if (
+        $routeAccount !== null &&
+        !$routeAccount['is_owner'] &&
+        $routeAccount['market_id'] === null
+    ) {
+
+        auth_no_market($routeAccount);
+
+    }
+
     header(
         'Location: ' . (
-            auth_account() !== null
+            $routeAccount !== null
                 ? auth_home_url()
                 : auth_url('admin/login.php')
         )
     );
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PAINEL GERAL DO DONO
+|--------------------------------------------------------------------------
+|
+| /painel/ é uma pasta de verdade. No servidor o Caddy já
+| abre o painel/index.php; isto é para o servidor local.
+|
+*/
+
+if ($routePath === '/painel') {
+
+    header('Location: /painel/');
+
+    exit;
+
+}
+
+if ($routePath === '/painel/') {
+
+    $_SERVER['SCRIPT_NAME'] = '/painel/index.php';
+
+    $_SERVER['PHP_SELF'] = '/painel/index.php';
+
+    require __DIR__ . '/painel/index.php';
 
     exit;
 

@@ -806,6 +806,148 @@ try {
 
 
     /*
+    |--------------------------------------------------------------------------
+    | 4. PAINEL GERAL DO DONO
+    |--------------------------------------------------------------------------
+    |
+    | Só o dono abre e grava. Pelo painel, um cliente novo é
+    | criado e o admin dele entra, sem tocar no banco.
+    |
+    */
+
+    echo "Painel do dono...\n";
+
+    $churches = fn () => (int) $pdo->query("SELECT COUNT(*) FROM churches")->fetchColumn();
+
+    $gatheringCount = fn () => (int) $pdo->query("SELECT COUNT(*) FROM gatherings")->fetchColumn();
+
+    $memberships = fn () => (int) $pdo->query("SELECT COUNT(*) FROM memberships")->fetchColumn();
+
+    $churchesBefore = $churches();
+    $gatheringsBefore = $gatheringCount();
+    $membershipsBefore = $memberships();
+
+    foreach (['a-admin', 'a-seller', 'b-admin', 'b-church'] as $session) {
+
+        foreach ([
+            'painel/', 'painel/index.php', 'painel/church.php', 'painel/church.php?id=' . $churchId,
+            'painel/gathering.php', 'painel/gathering.php?id=' . $B['gathering'], 'painel/gathering.php?id=' . $A['gathering'],
+        ] as $url) {
+
+            $response = request($session, $url);
+
+            check(
+                $response['status'] !== 200 && strpos($response['body'], 'ZZ') === false,
+                "painel: {$session} não pode abrir /{$url}"
+            );
+
+        }
+
+        request($session, 'painel/church.php', ['name' => 'ZZC-Invasora', 'city' => 'ZZC', 'slug' => 'zz-teste-invasora']);
+        request($session, 'painel/gathering.php', ['name' => 'ZZC-Invasor', 'slug' => 'zz-teste-invasor', 'market_name' => 'X']);
+        request($session, 'painel/gathering.php?id=' . $A['gathering'], ['action' => 'add_admin', 'admin_name' => 'ZZC-Invasor', 'admin_whatsapp' => '61900000007', 'admin_password' => 'invasor123']);
+        request($session, 'painel/gathering.php?id=' . $B['gathering'], ['name' => 'ZZ-Invadido', 'slug' => 'zz-teste-invadido']);
+        request($session, 'painel/index.php', ['action' => 'restore', 'market_id' => $bMarket]);
+
+    }
+
+    check(
+        $churches() === $churchesBefore &&
+        $gatheringCount() === $gatheringsBefore &&
+        $memberships() === $membershipsBefore &&
+        (int) $pdo->query("SELECT COUNT(*) FROM gatherings WHERE slug = 'zz-teste-invadido'")->fetchColumn() === 0,
+        'painel: quem não é o dono não pode criar nem alterar nada pelo painel'
+    );
+
+    if ($ownerId) {
+
+        check(request('owner', 'painel/')['status'] === 200, 'painel: o dono deveria abrir o painel');
+
+        // Endereços recusados: reservado, repetido e com formato errado.
+        request('owner', 'painel/church.php', ['name' => 'ZZC-Paroquia', 'city' => 'ZZC', 'slug' => 'admin']);
+        request('owner', 'painel/church.php', ['name' => 'ZZC-Paroquia', 'city' => 'ZZC', 'slug' => 'zz-teste-paroquia']);
+        request('owner', 'painel/church.php', ['name' => 'ZZC-Paroquia', 'city' => 'ZZC', 'slug' => 'zz-teste-zza']);
+        request('owner', 'painel/church.php', ['name' => 'ZZC-Paroquia', 'city' => 'ZZC', 'slug' => 'ZZ Teste!']);
+        request('owner', 'painel/gathering.php', ['name' => 'ZZC-Encontro', 'slug' => 'zz-teste-paroquia', 'market_name' => 'X']);
+
+        check(
+            $churches() === $churchesBefore && $gatheringCount() === $gatheringsBefore,
+            'painel: endereço reservado, repetido ou inválido deveria ser recusado'
+        );
+
+        // Cliente novo: paróquia, encontro com o primeiro mercado e o admin.
+        request('owner', 'painel/church.php', ['name' => 'ZZC-Paroquia', 'city' => 'ZZC-Cidade', 'slug' => 'zz-teste-c', 'plan' => 'parish', 'billing' => 'annual', 'valid_until' => '2030-12-31']);
+
+        $newChurch = (int) $pdo->query("SELECT id FROM churches WHERE slug = 'zz-teste-c'")->fetchColumn();
+
+        request('owner', 'painel/gathering.php?church_id=' . $newChurch, ['name' => 'ZZC-Encontro', 'slug' => 'zz-teste-zzc', 'market_name' => 'ZZC-Mercado']);
+
+        $newGathering = (int) $pdo->query("SELECT id FROM gatherings WHERE church_id = {$newChurch} AND slug = 'zz-teste-zzc'")->fetchColumn();
+
+        $newMarketStatus = $newGathering
+            ? $pdo->query("SELECT status FROM markets WHERE gathering_id = {$newGathering}")->fetchColumn()
+            : null;
+
+        request('owner', 'painel/gathering.php?id=' . $newGathering, ['action' => 'add_admin', 'admin_name' => 'ZZC-Admin', 'admin_whatsapp' => '(61) 90000-0006', 'admin_password' => 'cliente123']);
+
+        $newAdmin = (int) $pdo->query("SELECT id FROM accounts WHERE whatsapp = '61900000006'")->fetchColumn();
+
+        check(
+            $newChurch > 0 && $newGathering > 0 && $newMarketStatus === 'open' && $newAdmin > 0,
+            'painel: o dono deveria criar paróquia, encontro com mercado aberto e administrador'
+        );
+
+        if ($newAdmin) {
+
+            login($sessionDir, 'c-admin', $newAdmin);
+
+            $prefixC = 'zz-teste-c/zz-teste-zzc/';
+
+            $dashboard = request('c-admin', $prefixC . 'admin/index.php');
+
+            check(
+                $dashboard['status'] === 200 &&
+                strpos($dashboard['body'], 'ZZA-') === false &&
+                strpos($dashboard['body'], 'ZZB-') === false,
+                'painel: o admin do cliente novo deveria entrar no encontro dele e não ver os outros'
+            );
+
+            request('c-admin', $prefixC . 'admin/team.php', ['name' => 'ZZC-Equipe', 'active' => 1]);
+
+            check(
+                (int) $pdo->query("SELECT COUNT(*) FROM teams t INNER JOIN markets m ON m.id = t.market_id WHERE m.gathering_id = {$newGathering} AND t.name = 'ZZC-Equipe'")->fetchColumn() === 1,
+                'painel: o cliente novo deveria conseguir cadastrar no mercado dele'
+            );
+
+            check(request('c-admin', $A['prefix'] . 'admin/index.php')['status'] !== 200, 'painel: o admin do cliente novo não entra em outro encontro');
+
+            // O dono entra no encontro do cliente.
+            check(request('owner', $prefixC . 'admin/index.php')['status'] === 200, 'painel: o dono deveria entrar no encontro do cliente');
+
+            // Encontro desativado: o endereço para de abrir para o cliente.
+            request('owner', 'painel/gathering.php?id=' . $newGathering, ['name' => 'ZZC-Encontro', 'slug' => 'zz-teste-zzc']);
+
+            check(request('c-admin', $prefixC . 'admin/index.php')['status'] !== 200, 'painel: encontro desativado não pode abrir');
+
+            request('owner', 'painel/gathering.php?id=' . $newGathering, ['name' => 'ZZC-Encontro', 'slug' => 'zz-teste-zzc', 'active' => 1]);
+
+            // Remover o admin tira o acesso.
+            $membershipId = (int) $pdo->query("SELECT id FROM memberships WHERE account_id = {$newAdmin}")->fetchColumn();
+
+            request('owner', 'painel/gathering.php?id=' . $newGathering, ['action' => 'remove_admin', 'membership_id' => $membershipId]);
+
+            check(request('c-admin', $prefixC . 'admin/index.php')['status'] !== 200, 'painel: admin removido não pode mais entrar');
+
+        }
+
+    } else {
+
+        echo "  (sem conta de dono no banco: pulei a criação de cliente pelo painel)\n";
+
+    }
+
+
+    /*
     | Diagnóstico (ISOLAMENTO_DIAG=1): roda os mesmos POSTs como o
     | próprio dono dos dados e mostra quais têm efeito. Serve para
     | conferir que os campos enviados acima estão certos.

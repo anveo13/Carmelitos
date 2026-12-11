@@ -326,6 +326,16 @@ function is_admin(): bool
 
 function auth_home_url(): string
 {
+    $account = auth_account();
+
+    // Dono da plataforma: o painel geral.
+    if (
+        $account !== null &&
+        $account['is_owner']
+    ) {
+        return '/painel/';
+    }
+
     return is_admin()
         ? auth_url('admin/index.php')
         : auth_url('');
@@ -432,6 +442,51 @@ function require_login(): array
         header(
             'Location: ' . auth_url($script) .
             ($query !== '' ? '?' . $query : '')
+        );
+
+        exit;
+
+    }
+
+    return $account;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| PAINEL GERAL: SÓ O DONO DA PLATAFORMA
+|--------------------------------------------------------------------------
+|
+| As telas de painel/ não são de nenhum encontro: não
+| passam pelo require_login(), que exige um mercado.
+|
+*/
+
+function require_owner(): array
+{
+    $account = auth_account();
+
+    if ($account === null) {
+
+        header(
+            'Location: ' . auth_url('admin/login.php')
+        );
+
+        exit;
+
+    }
+
+    if (!$account['is_owner']) {
+
+        // Sem mercado nenhum, a conta cai na tela "sem acesso".
+        if ($account['market_id'] === null) {
+
+            auth_no_market($account);
+
+        }
+
+        header(
+            'Location: ' . auth_home_url()
         );
 
         exit;

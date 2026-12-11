@@ -1,7 +1,22 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1, 2 e 3 concluídas (09/12, 11/12 e 11/12/2026). Próxima: Etapa 4
-(painel geral do dono).
+**Situação:** Etapas 1 a 4 concluídas (09/12 e 11/12/2026). Próxima: Etapa 5 (painel da
+paróquia).
+
+O que a Etapa 4 entregou (painel geral do dono, pasta `painel/`, endereço `/painel/`):
+- `painel/index.php`: paróquias, encontros, mercado atual de cada um com vendido e a
+  receber, mercados arquivados (recuperar) e a lista de quem é dono da plataforma.
+- `painel/church.php` e `painel/gathering.php`: criar e editar paróquia e encontro
+  (independente ou de paróquia), com endereço validado (`panel_slug_error()`), o primeiro
+  mercado já aberto e os administradores de cada um. Plano, cobrança e validade da
+  paróquia ficam só anotados (o bloqueio é a Etapa 7).
+- `require_owner()` no `config/auth.php`: só `accounts.is_owner = 1` abre o painel. O dono
+  cai no painel ao entrar e vê uma faixa "Voltar ao meu painel" dentro dos encontros.
+- Encontro ou paróquia inativos param de abrir para todos, menos para o dono.
+- Convite por link ficou para a Etapa 6: por enquanto o dono cria o administrador com
+  WhatsApp e senha. "Marcar pagamento recebido" do avulso ficou para a Etapa 7.
+- Atenção: a migração de contas marcou como dono TODAS as contas da antiga tabela
+  `admins`. O painel avisa quando há mais de um dono e deixa tirar o acesso.
 
 O que a Etapa 3 entregou (ciclo do mercado):
 - Tela `admin/markets.php` ("Mercados"): encerrar, reabrir, arquivar, recuperar, renomear,
