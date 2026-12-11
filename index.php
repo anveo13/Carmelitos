@@ -1,0 +1,332 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| ENDEREÇOS DOS ENCONTROS
+|--------------------------------------------------------------------------
+|
+| Todo endereço que não é um arquivo de verdade chega aqui:
+|
+|   /acamps/                          tela de venda do Acamps
+|   /acamps/admin/purchases.php       uma tela do Acamps
+|   /sao-jose-taguatinga/segueme/...  encontro de uma paróquia
+|
+| Este arquivo descobre o encontro pelo endereço e abre a
+| tela pedida, que continua sendo o mesmo arquivo de
+| admin/, vendedor/ ou api/. Se a conta pode ou não abrir
+| aquele encontro é decidido no config/auth.php.
+|
+| No servidor (Caddy), endereço sem arquivo já cai no
+| index.php. Para rodar na sua máquina:
+|
+|   php -S localhost:8000 index.php
+|
+*/
+
+$routePath =
+    rawurldecode(
+        (string) parse_url(
+            $_SERVER['REQUEST_URI'] ?? '/',
+            PHP_URL_PATH
+        )
+    );
+
+
+/*
+|--------------------------------------------------------------------------
+| SERVIDOR LOCAL DO PHP
+|--------------------------------------------------------------------------
+|
+| Com "php -S ... index.php" tudo passa por aqui, até os
+| arquivos que existem. Esses são devolvidos ao servidor.
+|
+*/
+
+if (
+    PHP_SAPI === 'cli-server' &&
+    $routePath !== '/' &&
+    $routePath !== '/index.php' &&
+    strpos($routePath, '..') === false &&
+    is_file(__DIR__ . $routePath)
+) {
+    return false;
+}
+
+
+require_once __DIR__ . '/config/auth.php';
+
+
+/*
+|--------------------------------------------------------------------------
+| NÃO ENCONTRADO
+|--------------------------------------------------------------------------
+*/
+
+function route_not_found(): void
+{
+    http_response_code(404);
+
+    header('Content-Type: text/html; charset=utf-8');
+
+    echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        . '<title>Não encontrado | Carmelito\'s</title></head>'
+        . '<body style="font-family: system-ui, Arial, sans-serif; text-align: center; padding: 60px 20px; color: #183b28;">'
+        . '<h1 style="font-size: 22px;">Endereço não encontrado</h1>'
+        . '<p style="color: #708078;">Confira o endereço ou volte para o início.</p>'
+        . '<p><a href="/" style="color: #02511F; font-weight: 800;">Ir para o início</a></p>'
+        . '</body></html>';
+
+    exit;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| INÍCIO
+|--------------------------------------------------------------------------
+|
+| Logado: vai para o encontro da conta. Senão: login.
+|
+*/
+
+if (
+    $routePath === '/' ||
+    $routePath === '/index.php'
+) {
+
+    header(
+        'Location: ' . (
+            auth_account() !== null
+                ? auth_home_url()
+                : auth_url('admin/login.php')
+        )
+    );
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| DESCOBRIR O ENCONTRO
+|--------------------------------------------------------------------------
+|
+| /encontro/...             encontro independente (sem paróquia)
+| /paroquia/encontro/...    encontro de uma paróquia
+|
+*/
+
+$routeSegments =
+    explode(
+        '/',
+        trim($routePath, '/')
+    );
+
+$routeSlug = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+
+$routeGatheringId = null;
+
+$routeRest = [];
+
+
+if (preg_match($routeSlug, $routeSegments[0])) {
+
+    $stmt = $pdo->prepare("
+        SELECT id
+        FROM gatherings
+        WHERE slug = ?
+          AND church_id IS NULL
+          AND active = 1
+        LIMIT 1
+    ");
+
+    $stmt->execute([
+        $routeSegments[0]
+    ]);
+
+    $routeGatheringId =
+        $stmt->fetchColumn() ?: null;
+
+    $routeRest =
+        array_slice($routeSegments, 1);
+
+
+    if (
+        $routeGatheringId === null &&
+        isset($routeSegments[1]) &&
+        preg_match($routeSlug, $routeSegments[1])
+    ) {
+
+        $stmt = $pdo->prepare("
+            SELECT g.id
+            FROM gatherings g
+            INNER JOIN churches c
+                ON c.id = g.church_id
+            WHERE c.slug = ?
+              AND g.slug = ?
+              AND c.active = 1
+              AND g.active = 1
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $routeSegments[0],
+            $routeSegments[1]
+        ]);
+
+        $routeGatheringId =
+            $stmt->fetchColumn() ?: null;
+
+        $routeRest =
+            array_slice($routeSegments, 2);
+
+    }
+
+}
+
+
+if ($routeGatheringId === null) {
+
+    route_not_found();
+
+}
+
+
+$routeTarget =
+    implode('/', $routeRest);
+
+
+/*
+|--------------------------------------------------------------------------
+| /acamps  ->  /acamps/
+|--------------------------------------------------------------------------
+|
+| Sem a barra no fim, os links da tela de venda (assets/...,
+| api/...) apontariam para o lugar errado.
+|
+*/
+
+if (
+    $routeTarget === '' &&
+    substr($routePath, -1) !== '/'
+) {
+
+    $routeQuery =
+        $_SERVER['QUERY_STRING'] ?? '';
+
+    header(
+        'Location: ' . $routePath . '/' .
+        ($routeQuery !== '' ? '?' . $routeQuery : '')
+    );
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| ARQUIVOS (css, js, imagens)
+|--------------------------------------------------------------------------
+|
+| /acamps/assets/css/app.css é o mesmo /assets/css/app.css.
+|
+*/
+
+if (strpos($routeTarget, 'assets/') === 0) {
+
+    $routeTypes = [
+        'css' => 'text/css; charset=utf-8',
+        'js' => 'application/javascript; charset=utf-8',
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'svg' => 'image/svg+xml',
+        'ico' => 'image/x-icon',
+        'woff2' => 'font/woff2'
+    ];
+
+    $routeFile =
+        realpath(__DIR__ . '/' . $routeTarget);
+
+    $routeAssets =
+        realpath(__DIR__ . '/assets');
+
+    $routeExtension =
+        strtolower(
+            pathinfo($routeTarget, PATHINFO_EXTENSION)
+        );
+
+    if (
+        $routeFile === false ||
+        $routeAssets === false ||
+        strpos($routeFile, $routeAssets . DIRECTORY_SEPARATOR) !== 0 ||
+        !is_file($routeFile) ||
+        !isset($routeTypes[$routeExtension])
+    ) {
+
+        route_not_found();
+
+    }
+
+    // A sessão não é usada aqui e não pode impedir o cache.
+    session_write_close();
+
+    header_remove('Pragma');
+
+    header('Content-Type: ' . $routeTypes[$routeExtension]);
+
+    header('Content-Length: ' . filesize($routeFile));
+
+    header('Cache-Control: public, max-age=86400');
+
+    readfile($routeFile);
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| TELA PEDIDA
+|--------------------------------------------------------------------------
+|
+| Só arquivos de admin/, vendedor/ e api/. O admin/data.php
+| não é tela: é incluído pelo dashboard.
+|
+*/
+
+if (
+    $routeTarget === '' ||
+    $routeTarget === 'index.php'
+) {
+
+    $routeTarget = 'vendedor/venda.php';
+
+}
+
+if (
+    !preg_match(
+        '#^(admin|vendedor|api)/[a-z0-9-]+\.php$#',
+        $routeTarget
+    ) ||
+    $routeTarget === 'admin/data.php' ||
+    !is_file(__DIR__ . '/' . $routeTarget)
+) {
+
+    route_not_found();
+
+}
+
+
+// As telas usam o nome do próprio arquivo (menu ativo, por exemplo).
+$_SERVER['SCRIPT_NAME'] = '/' . $routeTarget;
+
+$_SERVER['PHP_SELF'] = '/' . $routeTarget;
+
+require __DIR__ . '/' . $routeTarget;

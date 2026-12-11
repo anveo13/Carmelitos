@@ -1,10 +1,10 @@
 <?php
 
-require_once __DIR__ . '/config/auth.php';
+require_once __DIR__ . '/../config/auth.php';
 
-require_once __DIR__ . '/config/security.php';
+require_once __DIR__ . '/../config/security.php';
 
-require_once __DIR__ . '/config/payments.php';
+require_once __DIR__ . '/../config/payments.php';
 
 // A tela de venda só abre para quem está logado.
 require_login();
@@ -35,14 +35,14 @@ $sellerNavActive = 'sell';
 
     <link
         rel="stylesheet"
-        href="assets/css/app.css?v=<?= filemtime(__DIR__ . '/assets/css/app.css') ?>"
+        href="assets/css/app.css?v=<?= filemtime(__DIR__ . '/../assets/css/app.css') ?>"
     >
 
 </head>
 
 <body>
 
-    <?php require __DIR__ . '/vendedor/includes/nav.php'; ?>
+    <?php require __DIR__ . '/includes/nav.php'; ?>
 
     <header class="hero">
 
@@ -273,11 +273,11 @@ $sellerNavActive = 'sell';
     </script>
 
 
-    <?php require __DIR__ . '/admin/includes/payment-modal.php'; ?>
+    <?php require __DIR__ . '/../admin/includes/payment-modal.php'; ?>
 
 
     <!-- ?v= muda a cada alteração do arquivo: evita versão antiga em cache -->
-    <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . '/assets/js/app.js') ?>"></script>
+    <script src="assets/js/app.js?v=<?= filemtime(__DIR__ . '/../assets/js/app.js') ?>"></script>
 
 </body>
 

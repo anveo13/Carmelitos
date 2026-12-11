@@ -46,7 +46,12 @@ function context_markets(
         g.id AS gathering_id,
         g.name AS gathering_name,
         g.slug AS gathering_slug,
-        g.church_id AS church_id
+        g.church_id AS church_id,
+        (
+            SELECT c.slug
+            FROM churches c
+            WHERE c.id = g.church_id
+        ) AS church_slug
     ";
 
 
@@ -146,8 +151,16 @@ function context_markets(
 | MERCADO ATUAL DA CONTA
 |--------------------------------------------------------------------------
 |
-| O que está guardado na sessão, se a conta ainda puder
-| abrir; senão, o primeiro da lista.
+| Quem manda é o endereço: /acamps/... abre o mercado atual
+| do Acamps (o aberto; se não houver, o último).
+|
+| Se a conta não pode abrir o encontro do endereço, o
+| resultado vem com 'route_denied' => true e o mercado
+| passa a ser o dela mesma, para onde ela é mandada.
+|
+| Sem encontro no endereço (acesso direto a um arquivo),
+| vale o mercado guardado na sessão, se a conta ainda
+| puder abrir; senão, o primeiro da lista.
 |
 | Retorna null se a conta não tem nenhum mercado.
 |
@@ -173,26 +186,97 @@ function context_resolve(
     }
 
 
-    $current = $markets[0];
+    $wantedMarket =
+        (int) ($_SESSION['market_id'] ?? 0);
+
+    $wantedGathering =
+        route_gathering_id();
+
+    $current = null;
 
     foreach ($markets as $market) {
 
-        if (
-            (int) $market['market_id'] ===
-            (int) ($_SESSION['market_id'] ?? 0)
-        ) {
+        if ($wantedGathering !== null) {
+
+            // A lista já vem com o mercado atual de cada encontro primeiro.
+            if ((int) $market['gathering_id'] === $wantedGathering) {
+
+                $current = $market;
+
+                break;
+
+            }
+
+        } elseif ((int) $market['market_id'] === $wantedMarket) {
 
             $current = $market;
+
+            break;
 
         }
 
     }
 
 
+    $denied =
+        $wantedGathering !== null &&
+        $current === null;
+
+    $current = $current ?? $markets[0];
+
+    $current['route_denied'] = $denied;
+
+
     $_SESSION['market_id'] =
         (int) $current['market_id'];
 
     return $current;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| ENCONTRO DO ENDEREÇO
+|--------------------------------------------------------------------------
+|
+| O index.php da raiz lê o endereço (/acamps/... ou
+| /paroquia-cidade/encontro/...) e guarda aqui o encontro.
+| null = a página foi aberta direto pelo arquivo.
+|
+*/
+
+function route_gathering_id(): ?int
+{
+    return isset($GLOBALS['routeGatheringId'])
+        ? (int) $GLOBALS['routeGatheringId']
+        : null;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| ENDEREÇO DO ENCONTRO
+|--------------------------------------------------------------------------
+|
+| "/acamps" ou "/sao-jose-taguatinga/segueme".
+|
+*/
+
+function market_prefix(
+    array $context
+): string {
+
+    if (empty($context['gathering_slug'])) {
+        return '';
+    }
+
+    return
+        (
+            !empty($context['church_slug'])
+                ? '/' . $context['church_slug']
+                : ''
+        ) .
+        '/' . $context['gathering_slug'];
 }
 
 

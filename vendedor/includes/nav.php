@@ -23,7 +23,7 @@ $sellerNavItems = [
 
     'sell' => [
         'label' => '🛒 Vender',
-        'url' => auth_url('index.php')
+        'url' => auth_url('')
     ],
 
     'sales' => [

@@ -120,6 +120,9 @@ function seed(PDO $pdo, string $tag, ?int $churchId): array
         'name' => "{$tag}-Mercado"
     ]);
 
+    // Endereço do encontro: /encontro ou /paroquia/encontro.
+    $t['prefix'] = ($churchId !== null ? 'zz-teste-paroquia/' : '') . 'zz-teste-' . strtolower($tag) . '/';
+
     $m = $t['market'];
 
     $hash = password_hash('isolamento', PASSWORD_DEFAULT);
@@ -319,7 +322,7 @@ login($sessionDir, 'b-admin', $B['admin']);
 login($sessionDir, 'b-seller', $B['seller']);
 
 $server = proc_open(
-    [PHP_BINARY, '-d', 'session.save_path=' . $sessionDir, '-S', '127.0.0.1:' . TEST_PORT, '-t', $root],
+    [PHP_BINARY, '-d', 'session.save_path=' . $sessionDir, '-S', '127.0.0.1:' . TEST_PORT, '-t', $root, $root . '/index.php'],
     [1 => ['file', $sessionDir . '/server.log', 'w'], 2 => ['file', $sessionDir . '/server.log', 'a']],
     $pipes
 );
@@ -352,13 +355,13 @@ try {
     ), fn ($page) => !in_array($page, ['admin/login.php', 'admin/logout.php', 'admin/data.php'], true)));
 
     $readCases = [
-        ['b-admin', 'ZZA-', $A, 'admin de B olhando A'],
-        ['b-seller', 'ZZA-', $A, 'vendedor de B olhando A'],
-        ['a-admin', 'ZZB-', $B, 'admin de A olhando B'],
-        ['a-seller', 'ZZB-', $B, 'vendedor de A olhando B'],
+        ['b-admin', 'ZZA-', $A, 'admin de B olhando A', $B],
+        ['b-seller', 'ZZA-', $A, 'vendedor de B olhando A', $B],
+        ['a-admin', 'ZZB-', $B, 'admin de A olhando B', $A],
+        ['a-seller', 'ZZB-', $B, 'vendedor de A olhando B', $A],
     ];
 
-    foreach ($readCases as [$session, $marker, $other, $label]) {
+    foreach ($readCases as [$session, $marker, $other, $label, $mine]) {
 
         echo "Leitura: {$label}...\n";
 
@@ -383,21 +386,35 @@ try {
             '?status=all',
         ];
 
+        // Pelo endereço do próprio encontro, pelo endereço do outro
+        // e direto pelo arquivo (sem encontro no endereço).
+        $bases = [
+            $mine['prefix'],
+            $other['prefix'],
+            ''
+        ];
+
         foreach ($pages as $page) {
 
-            foreach ($queries as $query) {
+            foreach ($bases as $base) {
 
-                $response = request($session, $page . $query);
+                foreach ($queries as $query) {
 
-                check(
-                    strpos($response['body'], $marker) === false,
-                    "{$label}: {$page}{$query} mostrou dados do outro mercado"
-                );
+                    $url = $base . ($page === 'index.php' ? '' : $page) . $query;
 
-                check(
-                    !preg_match('/Uncaught|SQLSTATE|<b>(Warning|Fatal error|Notice|Deprecated)/', $response['body']),
-                    "{$label}: {$page}{$query} deu erro de PHP"
-                );
+                    $response = request($session, $url);
+
+                    check(
+                        strpos($response['body'], $marker) === false,
+                        "{$label}: /{$url} mostrou dados do outro mercado"
+                    );
+
+                    check(
+                        !preg_match('/Uncaught|SQLSTATE|<b>(Warning|Fatal error|Notice|Deprecated)/', $response['body']),
+                        "{$label}: /{$url} deu erro de PHP"
+                    );
+
+                }
 
             }
 
@@ -406,9 +423,17 @@ try {
     }
 
     // Controle: o admin de A vê os dados de A (o teste enxerga de verdade).
-    $own = request('a-admin', 'admin/purchases.php')['body']
-         . request('a-admin', 'admin/products.php')['body']
-         . request('a-admin', 'admin/accounts.php')['body'];
+    $own = request('a-admin', $A['prefix'] . 'admin/purchases.php')['body']
+         . request('a-admin', $A['prefix'] . 'admin/products.php')['body']
+         . request('a-admin', $A['prefix'] . 'admin/accounts.php')['body']
+         . request('a-seller', $A['prefix'])['body'];
+
+    // Endereço que não existe e arquivos que não são telas.
+    check(request('a-admin', 'zz-nao-existe/admin/index.php')['status'] === 404, 'encontro inexistente deveria dar 404');
+    check(request('a-admin', $A['prefix'] . 'config/database.php')['status'] === 404, 'config/ não pode abrir pelo endereço do encontro');
+    check(request('a-admin', $A['prefix'] . 'admin/data.php')['status'] === 404, 'admin/data.php não é tela');
+    check(request('a-admin', $A['prefix'] . 'assets/../config/database.php')['status'] === 404, 'assets/ não pode sair da pasta');
+    check(request('a-admin', $A['prefix'] . 'assets/css/app.css')['status'] === 200, 'os arquivos de assets/ deveriam abrir pelo endereço do encontro');
 
     check(
         strpos($own, 'ZZA-Pessoa') !== false &&
@@ -486,16 +511,21 @@ try {
 
             foreach ([$adminSession, $sellerSession] as $session) {
 
-                request($session, $attack[0], $attack[1], $attack[2] ?? false);
+                // Pelo próprio endereço, pelo endereço da vítima e direto pelo arquivo.
+                foreach ([$own['prefix'], $victim['prefix'], ''] as $base) {
 
-                $after = snapshot($pdo, $victim);
+                    request($session, $base . $attack[0], $attack[1], $attack[2] ?? false);
 
-                check(
-                    $after === $before,
-                    "{$session} alterou o mercado {$victimName} com POST {$attack[0]} " . json_encode($attack[1])
-                );
+                    $after = snapshot($pdo, $victim);
 
-                $before = $after;
+                    check(
+                        $after === $before,
+                        "{$session} alterou o mercado {$victimName} com POST /{$base}{$attack[0]} " . json_encode($attack[1])
+                    );
+
+                    $before = $after;
+
+                }
 
             }
 
@@ -527,8 +557,8 @@ try {
     // Controle: os mesmos POSTs, feitos pelo dono dos dados, alteram de verdade.
     $before = snapshot($pdo, $A);
 
-    request('a-admin', 'admin/purchase-view.php?id=' . $A['purchase'], ['action' => 'update_notes', 'notes' => 'ZZA-Alterada']);
-    request('a-seller', 'api/person-payment.php', ['person_id' => $A['person'], 'payment_method' => 'cash'], true);
+    request('a-admin', $A['prefix'] . 'admin/purchase-view.php?id=' . $A['purchase'], ['action' => 'update_notes', 'notes' => 'ZZA-Alterada']);
+    request('a-seller', $A['prefix'] . 'api/person-payment.php', ['person_id' => $A['person'], 'payment_method' => 'cash'], true);
 
     $after = snapshot($pdo, $A);
 
@@ -554,7 +584,7 @@ try {
 
             $before = snapshot($pdo, $B);
 
-            $response = request('b-admin', $attack[0], $attack[1], $attack[2] ?? false);
+            $response = request('b-admin', $B['prefix'] . $attack[0], $attack[1], $attack[2] ?? false);
 
             echo (snapshot($pdo, $B) !== $before ? '  alterou   ' : '  SEM EFEITO')
                 . " [{$response['status']}] {$attack[0]} " . json_encode($attack[1]) . "\n";

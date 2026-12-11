@@ -1,6 +1,6 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapa 1 concluída em 09/12/2026. Etapa 2 em construção (iniciada em 11/12/2026).
+**Situação:** Etapas 1 e 2 concluídas (09/12 e 11/12/2026). Próxima: Etapa 3.
 
 Andamento da Etapa 2:
 - [x] 2.1 Banco: `churches`, `gatherings`, `markets`, `memberships` e `market_id` nas 9
@@ -25,8 +25,15 @@ encontro ver os dados de outro.
 Ainda sem tela para escolher o mercado quando a conta tem mais de um: entra no primeiro
 (admin antes de vendedor, aberto antes de encerrado, mais novo primeiro). Fica para as
 Etapas 4 e 6.
-- [ ] 2.4 Endereços `/acamps` e `/paroquia-cidade/encontro`. O servidor (VPS da 2N) usa
-      **Caddy**, não Apache: a regra vai no Caddyfile da infra, não em `.htaccess`.
+- [x] 2.4 Endereços `/acamps/...` e `/paroquia-cidade/encontro/...`. O `index.php` da raiz
+      lê o endereço, descobre o encontro e inclui a tela de `admin/`, `vendedor/` ou `api/`
+      (os arquivos e os links relativos continuam os mesmos). A tela de venda virou
+      `vendedor/venda.php`. `auth_url()` monta os endereços com o prefixo do encontro.
+      Endereço antigo (`/admin/x.php`) redireciona para o novo. Não precisou mexer no
+      Caddy nem de `.htaccess`: o Caddy já manda endereço sem arquivo para o `index.php`.
+      Local: `php -S localhost:8000 index.php`.
+
+**Etapa 2 concluída em 11/12/2026.** Próxima: Etapa 3 (ciclo do mercado).
 
 **Mudança no plano (11/12/2026): encontro independente.** O Acamps, primeiro cliente, não
 pertence a nenhuma paróquia (reúne gente de várias). Então um encontro pode existir **sem

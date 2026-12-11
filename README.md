@@ -27,15 +27,19 @@ Site: https://carmelitos.com.br/
 - PHP puro (sem framework), com PDO
 - MySQL / MariaDB
 - HTML, CSS e JavaScript sem bibliotecas
-- Hospedagem com cPanel (deploy pelo `.cpanel.yml`)
+- Hospedagem na VPS da 2N, com Caddy e PHP-FPM (deploy pelo `deploy.sh`)
 
 ## Estrutura
 
 ```
-index.php               Tela de venda (lançar compra)
-assets/                 CSS, JS e imagens da tela de venda
-admin/                  Área administrativa (exige login)
+index.php               Lê o endereço (/acamps/...) e abre a tela do encontro
+assets/                 CSS, JS e imagens
+vendedor/               Telas de qualquer conta logada
+  venda.php             Tela de venda (página inicial do encontro)
+  vendas.php, devedores.php, total.php
+admin/                  Área administrativa (só administrador)
   index.php             Dashboard
+  accounts.php, account.php   Usuários do encontro
   purchase.php          Nova compra (pode já lançar como paga)
   purchases.php         Compras agrupadas por pessoa + marcar como pago
   purchase-view.php     Detalhe de uma compra
@@ -49,12 +53,24 @@ admin/                  Área administrativa (exige login)
 api/                    Endpoints JSON usados pelas telas
 config/
   database.php          Conexão com o banco (NÃO vai para o git)
+  auth.php              Login e permissão: toda tela começa por ele
+  context.php           Em qual mercado a conta está e com qual papel
   security.php          Token CSRF
   stock.php             Regras do estoque (limite de "acabando", movimentos)
   payments.php          Formas de pagamento, juros e registro de pagamentos
 database/               Scripts SQL de cada mudança no banco
+tests/isolamento.php    Confere que um encontro não vê nem altera o outro
 docs/                   Documentação e planos de melhorias futuras
 ```
+
+Cada encontro tem o seu endereço: `/acamps/` (independente) ou
+`/paroquia-cidade/encontro/` (de uma paróquia). As telas são as mesmas para todos;
+os dados são separados por mercado (`market_id`). O plano completo está em
+`docs/plataforma-multi-mercados.md`.
+
+**Ao criar ou mudar uma tela:** começar com `$marketId = market_id();`, filtrar toda
+consulta por `market_id = {$marketId}`, gravar `market_id` em todo `INSERT` e rodar
+`php tests/isolamento.php` antes de publicar.
 
 ## Rodando no computador
 
@@ -65,10 +81,12 @@ docs/                   Documentação e planos de melhorias futuras
 4. Na pasta do projeto:
 
    ```
-   php -S localhost:8000
+   php -S localhost:8000 index.php
    ```
 
-5. Abrir `http://localhost:8000` (venda) ou `http://localhost:8000/admin` (administração).
+   O `index.php` no fim é necessário: é ele que entende os endereços dos encontros.
+
+5. Abrir `http://localhost:8000` e fazer login.
 
 ### Modelo do `config/database.php`
 
@@ -124,14 +142,19 @@ Cada script é rodado **uma vez**, na ordem, no phpMyAdmin (aba SQL):
 
 ## Publicando (deploy)
 
-1. Se a mudança tiver script novo em `database/`, **rodar o SQL no phpMyAdmin primeiro**.
-   Publicar o código antes do SQL causa erro 500 nas telas que usam a tabela/coluna nova.
-2. Fazer o commit e o push.
-3. No cPanel, em Git Version Control, usar **Deploy HEAD Commit**.
+1. Rodar `php tests/isolamento.php` (precisa terminar com "OK").
+2. Fazer o commit.
+3. No Git Bash, dentro da pasta do projeto:
 
-O `.cpanel.yml` copia apenas `admin/`, `api/`, `assets/`, `config/` e `index.php`
-para o `public_html`. O `config/database.php` do servidor não é sobrescrito,
-porque ele não está no git.
+   ```
+   ./deploy.sh                                   sem mudança no banco
+   ./deploy.sh database/migrations/ARQUIVO.sql   com um script novo
+   ```
+
+O `deploy.sh` faz um backup do banco, roda o SQL (se houver) **antes** do código e
+publica o último commit: `admin/`, `api/`, `assets/`, `config/`, `vendedor/` e
+`index.php`. Cada script SQL só pode rodar uma vez. O `config/database.php` do
+servidor não é sobrescrito, porque ele não está no git.
 
 ## Melhorias planejadas
 

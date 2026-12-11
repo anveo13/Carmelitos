@@ -75,9 +75,14 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 | ENDEREÇO DENTRO DO SISTEMA
 |--------------------------------------------------------------------------
 |
-| Monta o endereço a partir da raiz do sistema, esteja
-| a página na raiz, em admin/, vendedor/ ou api/.
-| Ex.: auth_url('admin/login.php')
+| Monta o endereço de uma tela dentro do encontro da
+| conta logada:
+|
+|   auth_url('admin/index.php')  ->  /acamps/admin/index.php
+|   auth_url('')                 ->  /acamps/   (tela de venda)
+|
+| Login e logout não são de nenhum encontro e ficam sem
+| o prefixo.
 |
 */
 
@@ -85,21 +90,29 @@ function auth_url(
     string $path = ''
 ): string {
 
-    $base =
-        str_replace(
-            '\\',
-            '/',
-            dirname($_SERVER['SCRIPT_NAME'] ?? '/')
-        );
+    if (
+        in_array(
+            $path,
+            [
+                'admin/login.php',
+                'admin/logout.php'
+            ],
+            true
+        )
+    ) {
+        return '/' . $path;
+    }
 
-    $base =
-        preg_replace(
-            '#/(admin|vendedor|api)$#',
-            '',
-            $base
-        );
 
-    return rtrim($base, '/') . '/' . $path;
+    $account = auth_account();
+
+    return
+        (
+            $account !== null
+                ? market_prefix($account)
+                : ''
+        ) .
+        '/' . $path;
 }
 
 
@@ -187,7 +200,10 @@ function auth_format_whatsapp(
 |   role          'admin', 'seller' ou null (sem mercado)
 |   market_id     mercado atual, ou null
 |   market_name, market_status,
-|   gathering_id, gathering_name, gathering_slug, church_id
+|   gathering_id, gathering_name, gathering_slug,
+|   church_id, church_slug
+|   route_denied  true se o endereço é de um encontro que
+|                 a conta não pode abrir
 |
 | Retorna null se não houver conta logada.
 |
@@ -259,7 +275,9 @@ function auth_account(): ?array
         'gathering_id' => null,
         'gathering_name' => null,
         'gathering_slug' => null,
-        'church_id' => null
+        'church_id' => null,
+        'church_slug' => null,
+        'route_denied' => false
     ];
 
 
@@ -308,7 +326,7 @@ function auth_home_url(): string
 {
     return is_admin()
         ? auth_url('admin/index.php')
-        : auth_url('index.php');
+        : auth_url('');
 }
 
 
@@ -355,6 +373,58 @@ function require_login(): array
     if ($account['market_id'] === null) {
 
         auth_no_market($account);
+
+    }
+
+
+    // Endereço de um encontro que não é da conta: volta para o dela.
+    if ($account['route_denied']) {
+
+        header(
+            'Location: ' . auth_home_url()
+        );
+
+        exit;
+
+    }
+
+
+    /*
+    | Página aberta direto pelo arquivo (/admin/purchases.php):
+    | manda para o endereço do encontro (/acamps/admin/purchases.php).
+    */
+
+    if (
+        route_gathering_id() === null &&
+        ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+    ) {
+
+        $script =
+            ltrim(
+                str_replace(
+                    '\\',
+                    '/',
+                    $_SERVER['SCRIPT_NAME'] ?? ''
+                ),
+                '/'
+            );
+
+        // A tela de venda é a página inicial do encontro.
+        if ($script === 'vendedor/venda.php') {
+
+            $script = '';
+
+        }
+
+        $query =
+            $_SERVER['QUERY_STRING'] ?? '';
+
+        header(
+            'Location: ' . auth_url($script) .
+            ($query !== '' ? '?' . $query : '')
+        );
+
+        exit;
 
     }
 
@@ -460,6 +530,15 @@ function api_require_login(): array
         auth_api_deny(
             403,
             'Sua conta não está em nenhum mercado aberto.'
+        );
+
+    }
+
+    if ($account['route_denied']) {
+
+        auth_api_deny(
+            403,
+            'Sua conta não tem acesso a este encontro.'
         );
 
     }
