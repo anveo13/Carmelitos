@@ -277,7 +277,9 @@ function auth_account(): ?array
         'gathering_slug' => null,
         'church_id' => null,
         'church_slug' => null,
-        'route_denied' => false
+        'route_denied' => false,
+        'admin_level' => null,
+        'is_current_market' => true
     ];
 
 
@@ -389,6 +391,14 @@ function require_login(): array
     }
 
 
+    // Mercado encerrado: só consulta e recebimento de pendências.
+    if (market_write_blocked()) {
+
+        auth_market_closed();
+
+    }
+
+
     /*
     | Página aberta direto pelo arquivo (/admin/purchases.php):
     | manda para o endereço do encontro (/acamps/admin/purchases.php).
@@ -429,6 +439,57 @@ function require_login(): array
     }
 
     return $account;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| MERCADO ENCERRADO
+|--------------------------------------------------------------------------
+|
+| Resposta para qualquer tentativa de gravar num mercado
+| encerrado ou arquivado (fora o recebimento de pendências).
+|
+*/
+
+function auth_market_closed(): void
+{
+    http_response_code(403);
+
+    $back =
+        htmlspecialchars(auth_url('admin/markets.php'));
+
+    echo <<<HTML
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mercado encerrado | Carmelito's</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: #F7F8F7; font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #183b28; }
+        main { width: min(100%, 440px); padding: 30px 26px; border-radius: 18px; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08); text-align: center; }
+        h1 { margin: 0 0 10px; font-size: 21px; }
+        p { margin: 0 0 22px; color: #708078; font-size: 14px; line-height: 1.5; }
+        a { display: inline-block; padding: 13px 22px; border-radius: 11px; background: #02511F; color: #fff; font-weight: 800; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>🔒 Este mercado está encerrado</h1>
+        <p>
+            Nada foi alterado. Um mercado encerrado serve só para
+            consulta e para receber o que ficou pendente. Para vender
+            ou mudar cadastros, o mercado precisa ser reaberto ou é
+            preciso criar o próximo.
+        </p>
+        <a href="{$back}">Ver os mercados</a>
+    </main>
+</body>
+</html>
+HTML;
+
+    exit;
 }
 
 
@@ -539,6 +600,15 @@ function api_require_login(): array
         auth_api_deny(
             403,
             'Sua conta não tem acesso a este encontro.'
+        );
+
+    }
+
+    if (market_write_blocked()) {
+
+        auth_api_deny(
+            403,
+            'Este mercado está encerrado: não aceita novas vendas nem alterações.'
         );
 
     }

@@ -1,6 +1,22 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 e 2 concluídas (09/12 e 11/12/2026). Próxima: Etapa 3.
+**Situação:** Etapas 1, 2 e 3 concluídas (09/12, 11/12 e 11/12/2026). Próxima: Etapa 4
+(painel geral do dono).
+
+O que a Etapa 3 entregou (ciclo do mercado):
+- Tela `admin/markets.php` ("Mercados"): encerrar, reabrir, arquivar, recuperar, renomear,
+  criar o próximo (copiando categorias, produtos com estoque zerado e juros) e "ver este
+  mercado" para consultar um anterior (`$_SESSION['view_market_id']`).
+- Só um mercado aberto por encontro. Quem pode o quê está em `market_can()`
+  (`config/context.php`): encerrar/criar = qualquer admin; reabrir/arquivar = admin da
+  paróquia ou dono; recuperar = dono. No encontro independente só o dono reabre e arquiva.
+- Mercado encerrado: todo POST é barrado no `config/auth.php`, menos as telas da lista
+  `MARKET_CLOSED_WRITES` (receber pendências e a própria tela Mercados). Tela nova que
+  grava já nasce bloqueada. Os botões continuam aparecendo; o bloqueio é no servidor.
+- Vendedor só enxerga mercado aberto: ao encerrar, perde o acesso; no mercado novo
+  precisa ser adicionado de novo em Usuários (a conta e a senha são as mesmas).
+- Não precisou de SQL novo. O `tests/isolamento.php` ganhou a parte "ciclo do mercado".
+- Ficou de fora: datas de início e fim do mercado e o registro de ações (`audit_log`).
 
 Andamento da Etapa 2:
 - [x] 2.1 Banco: `churches`, `gatherings`, `markets`, `memberships` e `market_id` nas 9

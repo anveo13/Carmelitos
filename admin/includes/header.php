@@ -223,6 +223,18 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         </a>
 
 
+        <a
+            href="markets.php"
+            class="<?= $currentPage === 'markets.php'
+                ? 'active'
+                : '' ?>"
+        >
+
+            🗓️ Mercados
+
+        </a>
+
+
     </nav>
 
 
@@ -252,6 +264,54 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     </div>
 
 </header>
+
+
+<!-- =====================================================
+     AVISO: MERCADO ENCERRADO OU ANTERIOR
+====================================================== -->
+
+<?php if (
+    $headerAccount['market_status'] !== 'open' ||
+    !$headerAccount['is_current_market']
+): ?>
+
+    <div
+        class="market-notice"
+        style="
+            padding: 11px 18px;
+            background: #FFF3DF;
+            border-bottom: 1px solid #f0d9ad;
+            color: #6b4a10;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        "
+    >
+
+        <?php if ($headerAccount['market_status'] === 'open'): ?>
+
+            👁️ Você está vendo o mercado
+            "<?= htmlspecialchars($headerAccount['market_name']) ?>".
+
+        <?php else: ?>
+
+            🔒 O mercado
+            "<?= htmlspecialchars($headerAccount['market_name']) ?>"
+            está <?= $headerAccount['market_status'] === 'archived' ? 'arquivado' : 'encerrado' ?>:
+            só consulta e recebimento de pendências.
+
+        <?php endif; ?>
+
+        <a
+            href="markets.php"
+            style="color: #02511F; margin-left: 6px;"
+        >
+            Ver os mercados
+        </a>
+
+    </div>
+
+<?php endif; ?>
 
 
 <!-- =====================================================

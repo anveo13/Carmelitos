@@ -224,6 +224,30 @@ $sellerNavItems = [
 </nav>
 
 
+<?php if ($sellerNavAccount['market_status'] !== 'open'): ?>
+
+    <!-- Só o admin chega aqui: vendedor não entra em mercado encerrado. -->
+
+    <div
+        style="
+            padding: 11px 16px;
+            background: #FFF3DF;
+            border-bottom: 1px solid #f0d9ad;
+            color: #6b4a10;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+        "
+    >
+        🔒 O mercado
+        "<?= htmlspecialchars($sellerNavAccount['market_name']) ?>"
+        está encerrado: não aceita novas vendas, só o recebimento de pendências.
+    </div>
+
+<?php endif; ?>
+
+
 <script>
 
 // No celular, deixa o item ativo visível no menu.

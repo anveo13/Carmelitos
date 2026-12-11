@@ -321,6 +321,27 @@ login($sessionDir, 'a-seller', $A['seller']);
 login($sessionDir, 'b-admin', $B['admin']);
 login($sessionDir, 'b-seller', $B['seller']);
 
+// Admin da paróquia de B (pode reabrir e arquivar) e o dono da plataforma, se existir.
+$churchAdmin = insert($pdo, 'accounts', [
+    'name' => 'ZZB-Paroquia-Admin',
+    'whatsapp' => '61900000005',
+    'password_hash' => password_hash('isolamento', PASSWORD_DEFAULT)
+]);
+
+insert($pdo, 'memberships', [
+    'account_id' => $churchAdmin,
+    'role' => 'church_admin',
+    'church_id' => $churchId
+]);
+
+login($sessionDir, 'b-church', $churchAdmin);
+
+$ownerId = (int) $pdo->query("SELECT id FROM accounts WHERE is_owner = 1 AND active = 1 LIMIT 1")->fetchColumn();
+
+if ($ownerId) {
+    login($sessionDir, 'owner', $ownerId);
+}
+
 $server = proc_open(
     [PHP_BINARY, '-d', 'session.save_path=' . $sessionDir, '-S', '127.0.0.1:' . TEST_PORT, '-t', $root, $root . '/index.php'],
     [1 => ['file', $sessionDir . '/server.log', 'w'], 2 => ['file', $sessionDir . '/server.log', 'a']],
@@ -612,6 +633,176 @@ try {
         strpos($after, '"status":"pending"') === false,
         'controle: o admin e o vendedor de A deveriam conseguir alterar A'
     );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3. CICLO DO MERCADO
+    |--------------------------------------------------------------------------
+    |
+    | Encerrado: recusa venda e alteração, o admin ainda recebe
+    | e o vendedor perde o acesso. Reabrir e arquivar: só a
+    | paróquia ou o dono. Mercado novo copia produtos zerados.
+    |
+    */
+
+    echo "Ciclo do mercado...\n";
+
+    $status = fn (int $marketId) => $pdo->query("SELECT status FROM markets WHERE id = {$marketId}")->fetchColumn();
+
+    $count = fn (string $table, int $marketId) => (int) $pdo->query("SELECT COUNT(*) FROM {$table} WHERE market_id = {$marketId}")->fetchColumn();
+
+    $marketAction = fn (string $session, array $t, string $action, ?int $marketId = null, array $extra = []) =>
+        request($session, $t['prefix'] . 'admin/markets.php', ['action' => $action, 'market_id' => $marketId ?? $t['market']] + $extra);
+
+    $sale = fn (string $session, array $t) =>
+        request($session, $t['prefix'] . 'api/purchases.php', ['person_id' => $t['person'], 'status' => 'pending', 'items' => [['product_id' => $t['product'], 'quantity' => 1]]], true);
+
+    $bMarket = $B['market'];
+
+    // Aberto: o vendedor entra e não mexe no ciclo.
+    check(request('b-seller', $B['prefix'])['status'] === 200, 'ciclo: vendedor deveria abrir o mercado aberto');
+
+    $marketAction('b-seller', $B, 'close');
+    check($status($bMarket) === 'open', 'ciclo: vendedor não pode encerrar o mercado');
+
+    $marketAction('a-admin', $B, 'close');
+    request('a-admin', $A['prefix'] . 'admin/markets.php', ['action' => 'close', 'market_id' => $bMarket]);
+    check($status($bMarket) === 'open', 'ciclo: admin de outro encontro não pode encerrar este mercado');
+
+    // Encerrar.
+    $marketAction('b-admin', $B, 'close');
+    check($status($bMarket) === 'closed', 'ciclo: o admin do encontro deveria encerrar o mercado');
+
+    check(request('b-seller', $B['prefix'])['status'] === 403, 'ciclo: vendedor não pode abrir mercado encerrado');
+
+    $purchasesBefore = $count('purchases', $bMarket);
+    $categoriesBefore = $count('categories', $bMarket);
+
+    check($sale('b-seller', $B)['status'] === 403, 'ciclo: venda do vendedor em mercado encerrado deveria ser recusada');
+    check($sale('b-admin', $B)['status'] === 403, 'ciclo: venda do admin em mercado encerrado deveria ser recusada');
+
+    request('b-admin', $B['prefix'] . 'admin/category.php', ['name' => 'ZZB-Categoria-Nova', 'active' => 1]);
+    request('b-admin', $B['prefix'] . 'admin/stock.php', ['action' => 'restock', 'product_id' => $B['product'], 'quantity' => 5]);
+    request('b-admin', $B['prefix'] . 'admin/purchase-view.php?id=' . $B['purchase'], ['action' => 'delete_purchase']);
+
+    check(
+        $count('purchases', $bMarket) === $purchasesBefore &&
+        $count('categories', $bMarket) === $categoriesBefore &&
+        (int) $pdo->query("SELECT stock FROM products WHERE id = " . (int) $B['product'])->fetchColumn() === 10,
+        'ciclo: mercado encerrado não pode aceitar venda, cadastro, estoque nem exclusão'
+    );
+
+    // O admin ainda recebe o que ficou pendente.
+    request('b-admin', $B['prefix'] . 'api/person-payment.php', ['person_id' => $B['person'], 'payment_method' => 'cash'], true);
+
+    check(
+        $pdo->query("SELECT status FROM purchases WHERE id = " . (int) $B['purchase'])->fetchColumn() === 'paid',
+        'ciclo: o admin deveria receber pendências em mercado encerrado'
+    );
+
+    // Reabrir: o admin do encontro não; a paróquia sim.
+    $marketAction('b-admin', $B, 'reopen');
+    check($status($bMarket) === 'closed', 'ciclo: admin do encontro não pode reabrir');
+
+    $marketAction('b-church', $B, 'reopen');
+    check($status($bMarket) === 'open', 'ciclo: admin da paróquia deveria reabrir');
+
+    check(request('b-seller', $B['prefix'])['status'] === 200, 'ciclo: vendedor deveria voltar a entrar no mercado reaberto');
+
+    // Não cria o próximo com um aberto.
+    $marketAction('b-admin', $B, 'create', 0, ['name' => 'ZZB-Novo', 'copy_from' => $bMarket]);
+    check((int) $pdo->query("SELECT COUNT(*) FROM markets WHERE gathering_id = " . (int) $B['gathering'])->fetchColumn() === 1, 'ciclo: não pode criar mercado com outro aberto');
+
+    // Encerra e cria o próximo copiando os produtos (e não de outro encontro).
+    $marketAction('b-admin', $B, 'close');
+    $marketAction('b-admin', $B, 'create', 0, ['name' => 'ZZB-Novo', 'copy_from' => $A['market']]);
+
+    $newMarket = (int) $pdo->query("SELECT id FROM markets WHERE gathering_id = " . (int) $B['gathering'] . " AND name = 'ZZB-Novo'")->fetchColumn();
+
+    check($newMarket > 0 && $count('products', $newMarket) === 0, 'ciclo: mercado novo não pode copiar produtos de outro encontro');
+
+    $marketAction('b-admin', $B, 'close', $newMarket);
+    $pdo->exec("DELETE FROM markets WHERE id = {$newMarket}");
+
+    $marketAction('b-admin', $B, 'create', 0, ['name' => 'ZZB-Novo', 'copy_from' => $bMarket]);
+
+    $newMarket = (int) $pdo->query("SELECT id FROM markets WHERE gathering_id = " . (int) $B['gathering'] . " AND name = 'ZZB-Novo'")->fetchColumn();
+
+    $copied = $newMarket
+        ? $pdo->query("SELECT name, stock, price FROM products WHERE market_id = {$newMarket}")->fetchAll(PDO::FETCH_ASSOC)
+        : [];
+
+    check(
+        $newMarket > 0 &&
+        $status($newMarket) === 'open' &&
+        count($copied) === 1 &&
+        $copied[0]['name'] === 'ZZB-Produto' &&
+        (int) $copied[0]['stock'] === 0 &&
+        (float) $copied[0]['price'] === 5.0 &&
+        $count('categories', $newMarket) === 1 &&
+        $count('payment_fees', $newMarket) === 3 &&
+        $count('people', $newMarket) === 0 &&
+        $count('teams', $newMarket) === 0 &&
+        $count('purchases', $newMarket) === 0,
+        'ciclo: mercado novo deveria copiar categorias, produtos zerados e juros, e mais nada'
+    );
+
+    // O endereço do encontro passa a abrir o mercado novo.
+    $products = request('b-admin', $B['prefix'] . 'admin/products.php')['body'];
+    $people = request('b-admin', $B['prefix'] . 'admin/people.php')['body'];
+
+    check(
+        strpos($products, 'ZZB-Produto') !== false &&
+        strpos($people, 'ZZB-Pessoa') === false,
+        'ciclo: o endereço do encontro deveria abrir o mercado novo, sem as pessoas do anterior'
+    );
+
+    check(request('b-seller', $B['prefix'])['status'] === 403, 'ciclo: vendedor do mercado anterior não entra no novo sem novo vínculo');
+
+    // Ver o mercado anterior: consulta sim, venda não.
+    $marketAction('b-admin', $B, 'view', $bMarket);
+
+    check(strpos(request('b-admin', $B['prefix'] . 'admin/people.php')['body'], 'ZZB-Pessoa') !== false, 'ciclo: o admin deveria conseguir consultar o mercado anterior');
+    check($sale('b-admin', $B)['status'] === 403, 'ciclo: mercado anterior encerrado não aceita venda');
+
+    $marketAction('a-admin', $A, 'view', $bMarket);
+    check(strpos(request('a-admin', $A['prefix'] . 'admin/people.php')['body'], 'ZZB-') === false, 'ciclo: "ver mercado" não pode abrir mercado de outro encontro');
+
+    // Arquivar: o admin do encontro não; a paróquia sim. Recuperar: só o dono.
+    $marketAction('b-admin', $B, 'archive', $bMarket);
+    check($status($bMarket) === 'closed', 'ciclo: admin do encontro não pode arquivar');
+
+    $marketAction('b-church', $B, 'archive', $bMarket);
+    check($status($bMarket) === 'archived', 'ciclo: admin da paróquia deveria arquivar');
+
+    check(strpos(request('b-admin', $B['prefix'] . 'admin/markets.php')['body'], 'ZZB-Mercado') === false, 'ciclo: mercado arquivado não pode aparecer para o admin do encontro');
+    check(strpos(request('b-admin', $B['prefix'] . 'admin/people.php')['body'], 'ZZB-Pessoa') === false, 'ciclo: mercado arquivado não pode mais ser consultado pelo admin');
+
+    $marketAction('b-church', $B, 'restore', $bMarket);
+    check($status($bMarket) === 'archived', 'ciclo: admin da paróquia não pode recuperar arquivado');
+
+    // Encontro independente: o admin encerra, mas só o dono reabre.
+    $marketAction('a-admin', $A, 'close');
+    check($status($A['market']) === 'closed', 'ciclo: admin do encontro independente deveria encerrar');
+
+    $marketAction('a-admin', $A, 'reopen');
+    $marketAction('a-admin', $A, 'archive');
+    check($status($A['market']) === 'closed', 'ciclo: no encontro independente só o dono reabre ou arquiva');
+
+    if ($ownerId) {
+
+        $marketAction('owner', $A, 'reopen');
+        check($status($A['market']) === 'open', 'ciclo: o dono deveria reabrir o mercado do encontro independente');
+
+        $marketAction('owner', $B, 'restore', $bMarket);
+        check($status($bMarket) === 'closed', 'ciclo: o dono deveria recuperar o mercado arquivado (volta encerrado)');
+
+    } else {
+
+        echo "  (sem conta de dono no banco: pulei os testes de reabrir e recuperar pelo dono)\n";
+
+    }
 
 
     /*

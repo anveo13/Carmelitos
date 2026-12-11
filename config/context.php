@@ -60,12 +60,13 @@ function context_markets(
         $stmt = $pdo->query("
             SELECT
                 {$columns},
-                'admin' AS role
+                'admin' AS role,
+                'owner' AS admin_level
             FROM markets m
             INNER JOIN gatherings g
                 ON g.id = m.gathering_id
             ORDER BY
-                m.status = 'open' DESC,
+                FIELD(m.status, 'open', 'closed', 'archived'),
                 m.id DESC
         ");
 
@@ -77,7 +78,11 @@ function context_markets(
     $stmt = $pdo->prepare("
         SELECT
             {$columns},
-            'admin' AS role
+            'admin' AS role,
+            CASE
+                WHEN ms.role = 'church_admin' THEN 'church'
+                ELSE 'gathering'
+            END AS admin_level
 
         FROM memberships ms
 
@@ -102,7 +107,8 @@ function context_markets(
 
         SELECT
             {$columns},
-            'seller' AS role
+            'seller' AS role,
+            NULL AS admin_level
 
         FROM memberships ms
 
@@ -119,8 +125,9 @@ function context_markets(
 
         ORDER BY
             role = 'admin' DESC,
-            market_status = 'open' DESC,
-            market_id DESC
+            FIELD(market_status, 'open', 'closed', 'archived'),
+            market_id DESC,
+            admin_level = 'church' DESC
     ");
 
     $stmt->execute([
@@ -192,16 +199,45 @@ function context_resolve(
     $wantedGathering =
         route_gathering_id();
 
+    /*
+    | O admin pode ter escolhido ver um mercado anterior do
+    | encontro (tela Mercados). Vale enquanto durar a sessão,
+    | ou até ele voltar ao mercado atual.
+    */
+
+    $viewMarket =
+        (int) ($_SESSION['view_market_id'] ?? 0);
+
     $current = null;
 
     foreach ($markets as $market) {
 
         if ($wantedGathering !== null) {
 
+            if ((int) $market['gathering_id'] !== $wantedGathering) {
+                continue;
+            }
+
             // A lista já vem com o mercado atual de cada encontro primeiro.
-            if ((int) $market['gathering_id'] === $wantedGathering) {
+            if ($current === null) {
 
                 $current = $market;
+
+                $current['is_current_market'] = true;
+
+            }
+
+            if (
+                (int) $market['market_id'] === $viewMarket &&
+                $market['role'] === 'admin'
+            ) {
+
+                $isCurrent =
+                    (int) $current['market_id'] === $viewMarket;
+
+                $current = $market;
+
+                $current['is_current_market'] = $isCurrent;
 
                 break;
 
@@ -225,6 +261,9 @@ function context_resolve(
     $current = $current ?? $markets[0];
 
     $current['route_denied'] = $denied;
+
+    $current['is_current_market'] =
+        $current['is_current_market'] ?? true;
 
 
     $_SESSION['market_id'] =
@@ -306,4 +345,101 @@ function market_id(): int
     }
 
     return (int) $account['market_id'];
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| CICLO DO MERCADO: QUEM PODE O QUÊ
+|--------------------------------------------------------------------------
+|
+| admin_level da conta no encontro:
+|   'owner'     dono da plataforma
+|   'church'    admin da paróquia
+|   'gathering' admin do encontro
+|
+| Encerrar e criar o próximo: qualquer admin.
+| Reabrir e arquivar: admin da paróquia ou dono (no encontro
+|   independente não há paróquia, então só o dono).
+| Recuperar arquivado: só o dono.
+|
+*/
+
+function market_can(
+    string $action
+): bool {
+
+    $level =
+        auth_account()['admin_level'] ?? null;
+
+    $allowed = [
+        'close' => ['owner', 'church', 'gathering'],
+        'create' => ['owner', 'church', 'gathering'],
+        'rename' => ['owner', 'church', 'gathering'],
+        'reopen' => ['owner', 'church'],
+        'archive' => ['owner', 'church'],
+        'restore' => ['owner']
+    ];
+
+    return in_array(
+        $level,
+        $allowed[$action] ?? [],
+        true
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| TELAS QUE GRAVAM COM O MERCADO ENCERRADO
+|--------------------------------------------------------------------------
+|
+| Mercado encerrado é só consulta, mais o recebimento das
+| pendências e a própria gestão dos mercados. Todo o resto
+| que grava (POST) é barrado no config/auth.php.
+|
+*/
+
+const MARKET_CLOSED_WRITES = [
+
+    'api/purchase-payment.php',
+
+    'api/person-payment.php',
+
+    'admin/purchases.php',
+
+    'admin/mark-person-paid.php',
+
+    'admin/markets.php'
+
+];
+
+
+function market_write_blocked(): bool
+{
+    $account = auth_account();
+
+    if (
+        $account === null ||
+        $account['market_status'] === 'open' ||
+        ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST'
+    ) {
+        return false;
+    }
+
+    $script =
+        ltrim(
+            str_replace(
+                '\\',
+                '/',
+                $_SERVER['SCRIPT_NAME'] ?? ''
+            ),
+            '/'
+        );
+
+    return !in_array(
+        $script,
+        MARKET_CLOSED_WRITES,
+        true
+    );
 }
