@@ -26,6 +26,14 @@ $panelAccount = require_owner();
             Olá, <?= htmlspecialchars($panelAccount['name']) ?>
         </span>
 
+        <a href="accounts.php">
+            Contas
+        </a>
+
+        <a href="/conta/perfil.php">
+            Perfil
+        </a>
+
         <a href="<?= htmlspecialchars(auth_url('admin/logout.php')) ?>">
             Sair
         </a>

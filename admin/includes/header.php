@@ -317,6 +317,13 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         </span>
 
 
+        <a href="/conta/perfil.php">
+
+            Perfil
+
+        </a>
+
+
         <a href="logout.php">
 
             Sair
@@ -370,6 +377,49 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         >
             Ver os mercados
         </a>
+
+
+        <?php if (!$headerAccount['is_current_market']): ?>
+
+            <?php require_once __DIR__ . '/../../config/security.php'; ?>
+
+            <form
+                method="POST"
+                action="markets.php"
+                style="display: inline; margin-left: 6px;"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="<?= htmlspecialchars(csrf_token()) ?>"
+                >
+
+                <input
+                    type="hidden"
+                    name="action"
+                    value="current"
+                >
+
+                <button
+                    type="submit"
+                    style="
+                        padding: 5px 10px;
+                        border: 0;
+                        border-radius: 7px;
+                        background: #02511F;
+                        color: #fff;
+                        font-size: 12px;
+                        font-weight: 800;
+                        cursor: pointer;
+                    "
+                >
+                    Voltar ao mercado atual
+                </button>
+
+            </form>
+
+        <?php endif; ?>
 
     </div>
 

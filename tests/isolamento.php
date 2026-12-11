@@ -1065,6 +1065,290 @@ try {
 
 
     /*
+    |--------------------------------------------------------------------------
+    | 6. CONVITES, SENHA NOVA, PERFIL E VÁRIOS VÍNCULOS
+    |--------------------------------------------------------------------------
+    |
+    | O link vale uma vez. Quem não tem conta cria; quem tem
+    | entra com a dela. A mesma conta trabalha em dois
+    | encontros e escolhe onde entrar.
+    |
+    */
+
+    echo "Convites e contas...\n";
+
+    // Sessão de quem ainda não entrou (só com o token do formulário).
+    $anonymous = function (string $name) use ($sessionDir): string {
+
+        file_put_contents(
+            "{$sessionDir}/sess_{$name}",
+            'csrf_token|s:' . strlen(TEST_TOKEN) . ':"' . TEST_TOKEN . '";'
+        );
+
+        return $name;
+
+    };
+
+    // O link aparece uma vez só, na tela seguinte à criação.
+    $freshCode = function (string $session, string $url): ?string {
+
+        return preg_match('#/convite/([a-f0-9]{40})#', request($session, $url)['body'], $found)
+            ? $found[1]
+            : null;
+
+    };
+
+    $inviteRows = fn () => (int) $pdo->query("SELECT COUNT(*) FROM invites")->fetchColumn();
+
+    $hasMembership = fn (int $accountId, string $column, int $id) =>
+        (int) $pdo->query("SELECT COUNT(*) FROM memberships WHERE account_id = {$accountId} AND {$column} = {$id} AND active = 1")->fetchColumn() > 0;
+
+    $usersB = $B['prefix'] . 'admin/accounts.php';
+    $prefixD = $parish . 'zz-teste-zzd/';
+    $marketDId = (int) $pdo->query("SELECT id FROM markets WHERE gathering_id = {$gatheringD}")->fetchColumn();
+
+    // O admin de B estava consultando o mercado anterior (parte 3): volta ao atual.
+    request('b-admin', $B['prefix'] . 'admin/markets.php', ['action' => 'current']);
+
+    // Vendedor não cria convite.
+    $invitesBefore = $inviteRows();
+    request('b-seller', $usersB, ['action' => 'invite', 'role' => 'admin']);
+    request('a-seller', $A['prefix'] . 'admin/accounts.php', ['action' => 'invite', 'role' => 'admin']);
+    check($inviteRows() === $invitesBefore, 'convite: vendedor não pode criar convite');
+
+    // O admin de B convida um vendedor; a pessoa cria a conta pelo link.
+    request('b-admin', $usersB, ['action' => 'invite', 'role' => 'seller']);
+
+    $code = $freshCode('b-admin', $usersB);
+
+    check($code !== null, 'convite: o link deveria aparecer para o admin logo depois de criado');
+    check($freshCode('b-admin', $usersB) === null, 'convite: o link não pode aparecer de novo');
+
+    if ($code !== null) {
+
+        // Outro encontro não cancela o convite daqui.
+        $inviteId = (int) $pdo->query("SELECT id FROM invites WHERE code_hash = '" . hash('sha256', $code) . "'")->fetchColumn();
+
+        request('a-admin', $A['prefix'] . 'admin/accounts.php', ['action' => 'cancel_invite', 'invite_id' => $inviteId]);
+        check($inviteRows() === $invitesBefore + 1, 'convite: admin de outro encontro não pode cancelar o convite');
+
+        $page = request($anonymous('anon-1'), 'convite/' . $code);
+
+        check(
+            $page['status'] === 200 && strpos($page['body'], 'ZZB-Encontro') !== false,
+            'convite: a tela do convite deveria abrir para quem não está logado'
+        );
+
+        request('anon-1', 'convite/' . $code, ['whatsapp' => '(61) 90000-0009', 'name' => 'ZZE-Vendedora', 'password' => '123']);
+        check((int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE whatsapp = '61900000009'")->fetchColumn() === 0, 'convite: senha curta deveria ser recusada');
+
+        request('anon-1', 'convite/' . $code, ['whatsapp' => '(61) 90000-0009', 'name' => 'ZZE-Vendedora', 'password' => 'convite123']);
+
+        $sellerE = (int) $pdo->query("SELECT id FROM accounts WHERE whatsapp = '61900000009'")->fetchColumn();
+
+        // Ao entrar, a sessão troca de número: confere com uma sessão nova da conta.
+        if ($sellerE) {
+            login($sessionDir, 'e-new', $sellerE);
+        }
+
+        check(
+            $sellerE > 0 &&
+            $hasMembership($sellerE, 'market_id', $newMarket) &&
+            request('e-new', $B['prefix'])['status'] === 200,
+            'convite: quem não tinha conta deveria criar, virar vendedor do mercado aberto e já entrar'
+        );
+
+        // O link morreu.
+        check(strpos(request($anonymous('anon-2'), 'convite/' . $code)['body'], 'não vale mais') !== false, 'convite: o link só pode funcionar uma vez');
+
+        request('anon-2', 'convite/' . $code, ['whatsapp' => '61900000000', 'name' => 'ZZE-Intruso', 'password' => 'intruso123']);
+        check((int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE whatsapp = '61900000000'")->fetchColumn() === 0, 'convite: link usado não pode criar outra conta');
+
+        // Senha nova por link: conta só deste encontro, gerado pelo admin.
+        request('b-admin', $B['prefix'] . 'admin/account.php?id=' . $sellerE, ['action' => 'reset_link']);
+
+        $resetCode = $freshCode('b-admin', $usersB);
+
+        check($resetCode !== null, 'senha: o admin deveria gerar o link de senha nova de um usuário dele');
+
+        if ($resetCode !== null) {
+
+            $hash = fn () => $pdo->query("SELECT password_hash FROM accounts WHERE id = {$sellerE}")->fetchColumn();
+
+            check(strpos(request($anonymous('anon-3'), 'convite/' . $resetCode)['body'], 'Criar senha nova') !== false, 'senha: o link deveria abrir a tela de senha nova');
+
+            request('anon-3', 'convite/' . $resetCode, ['password' => 'novasenha1', 'password_confirm' => 'outracoisa']);
+            check(password_verify('convite123', $hash()), 'senha: senhas diferentes não podem trocar a senha');
+
+            request('anon-3', 'convite/' . $resetCode, ['password' => 'novasenha1', 'password_confirm' => 'novasenha1']);
+            check(password_verify('novasenha1', $hash()), 'senha: o link deveria trocar a senha');
+
+            request($anonymous('anon-4'), 'convite/' . $resetCode, ['password' => 'invasor123', 'password_confirm' => 'invasor123']);
+            check(password_verify('novasenha1', $hash()), 'senha: o link de senha só pode funcionar uma vez');
+
+        }
+
+        // A mesma conta em outro encontro: entra com a senha que já usa.
+        request('b-church', $prefixD . 'admin/accounts.php', ['action' => 'invite', 'role' => 'seller']);
+
+        $codeD = $freshCode('b-church', $prefixD . 'admin/accounts.php');
+
+        check($codeD !== null, 'convite: o admin da paróquia deveria convidar vendedor para o outro encontro');
+
+        if ($codeD !== null) {
+
+            request($anonymous('anon-5'), 'convite/' . $codeD, ['whatsapp' => '61900000009', 'name' => 'Outro Nome', 'password' => 'senha-errada']);
+            check(!$hasMembership($sellerE, 'market_id', $marketDId), 'convite: conta que já existe só aceita com a senha certa');
+
+            request('anon-5', 'convite/' . $codeD, ['whatsapp' => '61900000009', 'name' => 'Outro Nome', 'password' => 'novasenha1']);
+
+            check(
+                $hasMembership($sellerE, 'market_id', $marketDId) &&
+                (int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE whatsapp = '61900000009'")->fetchColumn() === 1 &&
+                $pdo->query("SELECT name FROM accounts WHERE id = {$sellerE}")->fetchColumn() === 'ZZE-Vendedora',
+                'convite: quem já tem conta ganha o vínculo na mesma conta, sem mudar o nome'
+            );
+
+            login($sessionDir, 'e-seller', $sellerE);
+
+            $chooser = request('e-seller', 'conta/escolher.php');
+
+            check(
+                request('e-seller', '')['status'] === 302 &&
+                $chooser['status'] === 200 &&
+                strpos($chooser['body'], 'ZZB-Encontro') !== false &&
+                strpos($chooser['body'], 'ZZD-Encontro') !== false &&
+                strpos($chooser['body'], 'ZZA-') === false &&
+                request('e-seller', $B['prefix'])['status'] === 200 &&
+                request('e-seller', $prefixD)['status'] === 200 &&
+                request('e-seller', $A['prefix'])['status'] !== 200,
+                'contas: a mesma conta deveria vender em dois encontros, escolher onde entrar e não abrir um terceiro'
+            );
+
+            // Agora a conta é de dois encontros: o admin de um só não redefine a senha.
+            $resetsBefore = (int) $pdo->query("SELECT COUNT(*) FROM invites WHERE type = 'reset' AND account_id = {$sellerE} AND used_at IS NULL")->fetchColumn();
+
+            request('b-admin', $B['prefix'] . 'admin/account.php?id=' . $sellerE, ['action' => 'reset_link']);
+            request('b-admin', $B['prefix'] . 'admin/account.php?id=' . $sellerE, ['name' => 'ZZ-Invadido', 'whatsapp' => '61900000000', 'role' => 'seller', 'password' => 'invasor123', 'active' => 1]);
+
+            check(
+                (int) $pdo->query("SELECT COUNT(*) FROM invites WHERE type = 'reset' AND account_id = {$sellerE} AND used_at IS NULL")->fetchColumn() === $resetsBefore &&
+                $pdo->query("SELECT name FROM accounts WHERE id = {$sellerE}")->fetchColumn() === 'ZZE-Vendedora' &&
+                password_verify('novasenha1', $pdo->query("SELECT password_hash FROM accounts WHERE id = {$sellerE}")->fetchColumn()),
+                'contas: admin de um encontro não pode trocar senha nem dados de quem participa de outro'
+            );
+
+        }
+
+        // Perfil: a própria pessoa troca os dados, com a senha atual.
+        if (isset($sellerE) && $sellerE) {
+
+            login($sessionDir, 'e-seller', $sellerE);
+
+            $field = fn (string $column) => $pdo->query("SELECT {$column} FROM accounts WHERE id = {$sellerE}")->fetchColumn();
+
+            check(request('e-seller', 'conta/perfil.php')['status'] === 200, 'perfil: a pessoa deveria abrir o próprio perfil');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'name', 'name' => 'ZZE-Renomeada']);
+            check($field('name') === 'ZZE-Renomeada', 'perfil: deveria trocar o nome');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'whatsapp', 'whatsapp' => '61900000000', 'current_password' => 'errada']);
+            check($field('whatsapp') === '61900000009', 'perfil: trocar o WhatsApp exige a senha atual');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'whatsapp', 'whatsapp' => '61900000001', 'current_password' => 'novasenha1']);
+            check($field('whatsapp') === '61900000009', 'perfil: não pode usar o WhatsApp de outra conta');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'whatsapp', 'whatsapp' => '61900000000', 'current_password' => 'novasenha1']);
+            check($field('whatsapp') === '61900000000', 'perfil: deveria trocar o WhatsApp com a senha certa');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'password', 'current_password' => 'errada', 'new_password' => 'trocada123', 'new_password_confirm' => 'trocada123']);
+            check(password_verify('novasenha1', $field('password_hash')), 'perfil: trocar a senha exige a senha atual');
+
+            request('e-seller', 'conta/perfil.php', ['action' => 'password', 'current_password' => 'novasenha1', 'new_password' => 'trocada123', 'new_password_confirm' => 'trocada123']);
+            check(password_verify('trocada123', $field('password_hash')), 'perfil: deveria trocar a senha');
+
+        }
+
+    }
+
+    // Convite aceito por quem já está logado (admin de D vira admin de B também).
+    if ($adminD) {
+
+        request('b-admin', $usersB, ['action' => 'invite', 'role' => 'admin']);
+
+        $codeAdmin = $freshCode('b-admin', $usersB);
+
+        request('d-admin', 'convite/' . $codeAdmin, []);
+
+        check(
+            $codeAdmin !== null &&
+            $hasMembership($adminD, 'gathering_id', (int) $B['gathering']) &&
+            request('d-admin', $B['prefix'] . 'admin/index.php')['status'] === 200,
+            'convite: quem já está logado deveria aceitar o convite na própria conta'
+        );
+
+    }
+
+    // Link vencido e convite de vendedor para mercado encerrado não valem.
+    $pdo->prepare("INSERT INTO invites (code_hash, type, role, gathering_id, expires_at) VALUES (?, 'invite', 'gathering_admin', ?, DATE_SUB(NOW(), INTERVAL 1 HOUR))")
+        ->execute([hash('sha256', str_repeat('a', 40)), $B['gathering']]);
+
+    $pdo->prepare("INSERT INTO invites (code_hash, type, role, market_id, expires_at) VALUES (?, 'invite', 'seller', ?, DATE_ADD(NOW(), INTERVAL 1 DAY))")
+        ->execute([hash('sha256', str_repeat('b', 40)), $bMarket]);
+
+    check(
+        strpos(request($anonymous('anon-6'), 'convite/' . str_repeat('a', 40))['body'], 'não vale mais') !== false &&
+        strpos(request('anon-6', 'convite/' . str_repeat('b', 40))['body'], 'não vale mais') !== false &&
+        strpos(request('anon-6', 'convite/' . str_repeat('c', 40))['body'], 'não vale mais') !== false,
+        'convite: link vencido, de mercado encerrado ou inexistente não pode valer'
+    );
+
+    $membershipsBefore = $memberships();
+    request('anon-6', 'convite/' . str_repeat('a', 40), ['whatsapp' => '61900000008', 'name' => 'ZZ-Intruso', 'password' => 'intruso123']);
+    request('anon-6', 'convite/' . str_repeat('b', 40), ['whatsapp' => '61900000008', 'name' => 'ZZ-Intruso', 'password' => 'intruso123']);
+    check($memberships() === $membershipsBefore, 'convite: link que não vale não pode dar acesso');
+
+    // A lista de contas da plataforma é só do dono.
+    foreach (['a-admin', 'b-admin', 'b-church', 'a-seller'] as $session) {
+
+        check(request($session, 'painel/accounts.php')['status'] !== 200, "contas: {$session} não pode abrir a lista de contas da plataforma");
+
+        request($session, 'painel/accounts.php', ['action' => 'toggle', 'account_id' => $A['admin']]);
+        request($session, 'painel/accounts.php', ['action' => 'reset_link', 'account_id' => $A['admin']]);
+
+    }
+
+    check(
+        (int) $pdo->query("SELECT active FROM accounts WHERE id = " . (int) $A['admin'])->fetchColumn() === 1 &&
+        (int) $pdo->query("SELECT COUNT(*) FROM invites WHERE type = 'reset' AND account_id = " . (int) $A['admin'])->fetchColumn() === 0,
+        'contas: quem não é dono não pode desativar conta nem gerar link de senha pela lista geral'
+    );
+
+    if ($ownerId) {
+
+        $loose = insert($pdo, 'accounts', ['name' => 'ZZF-Solta', 'whatsapp' => '61900000008', 'password_hash' => 'x']);
+
+        check(request('owner', 'painel/accounts.php')['status'] === 200, 'contas: o dono deveria abrir a lista de contas');
+
+        request('owner', 'painel/accounts.php', ['action' => 'delete', 'account_id' => $A['seller']]);
+        request('owner', 'painel/accounts.php', ['action' => 'delete', 'account_id' => $ownerId]);
+        request('owner', 'painel/accounts.php', ['action' => 'toggle', 'account_id' => $ownerId]);
+        request('owner', 'painel/accounts.php', ['action' => 'delete', 'account_id' => $loose]);
+
+        check(
+            (int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE id IN (" . (int) $A['seller'] . ", {$ownerId})")->fetchColumn() === 2 &&
+            (int) $pdo->query("SELECT active FROM accounts WHERE id = {$ownerId}")->fetchColumn() === 1 &&
+            (int) $pdo->query("SELECT COUNT(*) FROM accounts WHERE id = {$loose}")->fetchColumn() === 0,
+            'contas: o dono apaga só conta sem vínculo e sem histórico, e nunca a própria'
+        );
+
+        request('owner', 'painel/accounts.php', ['action' => 'reset_link', 'account_id' => $A['admin']]);
+        check($freshCode('owner', 'painel/accounts.php') !== null, 'contas: o dono deveria gerar link de senha para qualquer conta');
+
+    }
+
+
+    /*
     | Diagnóstico (ISOLAMENTO_DIAG=1): roda os mesmos POSTs como o
     | próprio dono dos dados e mostra quais têm efeito. Serve para
     | conferir que os campos enviados acima estão certos.

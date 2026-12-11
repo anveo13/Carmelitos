@@ -87,8 +87,8 @@ function route_not_found(): void
 | INÍCIO
 |--------------------------------------------------------------------------
 |
-| Logado: vai para o encontro da conta (o dono, para o
-| painel geral). Senão: login.
+| Logado: vai para o lugar da conta (encontro, painel da
+| paróquia ou painel geral). Senão: login.
 |
 */
 
@@ -99,27 +99,18 @@ if (
 
     $routeAccount = auth_account();
 
-    // Conta sem nenhum mercado aberto nem paróquia: não há para onde mandar.
-    if (
-        $routeAccount !== null &&
-        !$routeAccount['is_owner'] &&
-        $routeAccount['market_id'] === null &&
-        count(context_churches((int) $routeAccount['id'])) === 0
-    ) {
+    if ($routeAccount === null) {
 
-        auth_no_market($routeAccount);
+        header(
+            'Location: ' . auth_url('admin/login.php')
+        );
+
+        exit;
 
     }
 
-    header(
-        'Location: ' . (
-            $routeAccount !== null
-                ? auth_home_url()
-                : auth_url('admin/login.php')
-        )
-    );
-
-    exit;
+    // O lugar da conta; a escolha, se tiver mais de um; ou "sem acesso".
+    auth_go_home();
 
 }
 
@@ -149,6 +140,30 @@ if ($routePath === '/painel/') {
     $_SERVER['PHP_SELF'] = '/painel/index.php';
 
     require __DIR__ . '/painel/index.php';
+
+    exit;
+
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| CONVITE OU REDEFINIÇÃO DE SENHA
+|--------------------------------------------------------------------------
+|
+| /convite/CODIGO abre a tela conta/convite.php.
+|
+*/
+
+if (preg_match('#^/convite/([a-f0-9]{1,64})/?$#', $routePath, $routeMatch)) {
+
+    $routeInviteCode = $routeMatch[1];
+
+    $_SERVER['SCRIPT_NAME'] = '/conta/convite.php';
+
+    $_SERVER['PHP_SELF'] = '/conta/convite.php';
+
+    require __DIR__ . '/conta/convite.php';
 
     exit;
 

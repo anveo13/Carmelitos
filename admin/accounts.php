@@ -4,6 +4,98 @@ require_once __DIR__ . '/../config/auth.php';
 
 $currentAccount = require_admin();
 
+require_once __DIR__ . '/../config/security.php';
+
+require_once __DIR__ . '/../config/invites.php';
+
+
+/*
+|--------------------------------------------------------------------------
+| CONVITES POR LINK
+|--------------------------------------------------------------------------
+|
+| O admin escolhe o papel e gera um link de uso único para
+| mandar pelo WhatsApp. Vendedor entra no mercado atual;
+| administrador, no encontro.
+|
+*/
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    if (
+        !csrf_validate(
+            $_POST['csrf_token'] ?? null
+        )
+    ) {
+
+        http_response_code(403);
+
+        exit('Solicitação inválida.');
+
+    }
+
+
+    $inviteMarketId = market_id();
+
+    $inviteGatheringId = (int) $currentAccount['gathering_id'];
+
+
+    if (($_POST['action'] ?? '') === 'invite') {
+
+        $inviteRole =
+            ($_POST['role'] ?? '') === 'admin'
+                ? 'gathering_admin'
+                : 'seller';
+
+        $code =
+            invite_create(
+                $pdo,
+                $inviteRole,
+                $inviteRole === 'seller'
+                    ? ['market_id' => $inviteMarketId]
+                    : ['gathering_id' => $inviteGatheringId]
+            );
+
+        invite_flash(
+            $code,
+            'Convite de ' . INVITE_ROLE_LABELS[$inviteRole] . ' criado',
+            'Olá! Você foi convidado para ser ' . INVITE_ROLE_LABELS[$inviteRole] .
+            ' do ' . $currentAccount['gathering_name'] .
+            ' no Carmelito\'s. Abra este link para entrar (vale por ' .
+            INVITE_VALID_DAYS . ' dias, uma vez só):'
+        );
+
+    }
+
+
+    // Cancelar um convite que ainda não foi usado (só os daqui).
+    if (($_POST['action'] ?? '') === 'cancel_invite') {
+
+        $stmt = $pdo->prepare("
+            DELETE FROM invites
+            WHERE id = ?
+              AND type = 'invite'
+              AND used_at IS NULL
+              AND (
+                  (role = 'gathering_admin' AND gathering_id = {$inviteGatheringId})
+                  OR
+                  (role = 'seller' AND market_id = {$inviteMarketId})
+              )
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            (int) ($_POST['invite_id'] ?? 0)
+        ]);
+
+    }
+
+
+    header('Location: accounts.php');
+    exit;
+
+}
+
 
 /*
 |--------------------------------------------------------------------------
@@ -78,6 +170,38 @@ foreach ($accounts as $account) {
     }
 
 }
+
+
+/*
+|--------------------------------------------------------------------------
+| CONVITES AINDA NÃO USADOS
+|--------------------------------------------------------------------------
+*/
+
+$pendingInvites = $pdo->query("
+    SELECT
+        i.id,
+        i.role,
+        i.expires_at,
+
+        a.name AS created_by_name
+
+    FROM invites i
+
+    LEFT JOIN accounts a
+        ON a.id = i.created_by
+
+    WHERE i.type = 'invite'
+      AND i.used_at IS NULL
+      AND i.expires_at > NOW()
+      AND (
+          (i.role = 'gathering_admin' AND i.gathering_id = {$gatheringId})
+          OR
+          (i.role = 'seller' AND i.market_id = {$marketId})
+      )
+
+    ORDER BY i.id DESC
+")->fetchAll(PDO::FETCH_ASSOC);
 
 
 $saved =
@@ -493,6 +617,129 @@ $savedExisting =
         </div>
 
     <?php endif; ?>
+
+
+
+    <?php require __DIR__ . '/../conta/includes/invite-box.php'; ?>
+
+
+    <!-- =====================================================
+         CONVIDAR POR LINK
+    ====================================================== -->
+
+    <section
+        class="accounts-list"
+        style="margin-bottom: 22px; padding: 18px;"
+    >
+
+        <div class="account-name">
+            🔗 Convidar por link
+        </div>
+
+        <div
+            class="account-contact"
+            style="margin-bottom: 12px;"
+        >
+            Gere um link e mande pelo WhatsApp. A própria pessoa cria a senha
+            (ou entra com a conta que já tem). O link vale
+            <?= INVITE_VALID_DAYS ?> dias e funciona uma vez só.
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+
+            <?php foreach (['seller' => 'Convidar vendedor', 'admin' => 'Convidar administrador'] as $inviteRole => $inviteLabel): ?>
+
+                <form method="POST">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= htmlspecialchars(csrf_token()) ?>"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="invite"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="role"
+                        value="<?= $inviteRole ?>"
+                    >
+
+                    <button
+                        type="submit"
+                        class="new-account-button"
+                        style="border: 0; cursor: pointer;"
+                    >
+                        <?= $inviteLabel ?>
+                    </button>
+
+                </form>
+
+            <?php endforeach; ?>
+
+        </div>
+
+
+        <?php foreach ($pendingInvites as $pendingInvite): ?>
+
+            <div
+                class="account-row"
+                style="padding: 12px 0 0; margin-top: 12px; border-top: 1px solid #edf0ee; border-bottom: 0;"
+            >
+
+                <div class="account-contact">
+
+                    Convite de
+                    <strong><?= htmlspecialchars(INVITE_ROLE_LABELS[$pendingInvite['role']]) ?></strong>
+                    ainda não usado · vale até
+                    <?= date('d/m H:i', strtotime($pendingInvite['expires_at'])) ?>
+
+                    <?= $pendingInvite['created_by_name'] !== null
+                        ? '· criado por ' . htmlspecialchars($pendingInvite['created_by_name'])
+                        : ''
+                    ?>
+
+                </div>
+
+                <form method="POST">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?= htmlspecialchars(csrf_token()) ?>"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="cancel_invite"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="invite_id"
+                        value="<?= (int) $pendingInvite['id'] ?>"
+                    >
+
+                    <button
+                        type="submit"
+                        class="account-edit"
+                        style="border: 0; cursor: pointer;"
+                    >
+                        Cancelar
+                    </button>
+
+                </form>
+
+            </div>
+
+        <?php endforeach; ?>
+
+    </section>
 
 
 

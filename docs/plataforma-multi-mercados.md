@@ -1,7 +1,24 @@
 # Plano: Carmelito's como plataforma para mercados de encontro
 
-**Situação:** Etapas 1 a 5 concluídas (09/12 e 11/12/2026). Próxima: Etapa 6 (equipe e
-convites).
+**Situação:** Etapas 1 a 6 concluídas (09/12 e 11/12/2026). Próxima: Etapa 7 (planos).
+
+O que a Etapa 6 entregou (equipe e convites):
+- Tabela `invites` (`database/migrations/2026-12-11-invites.sql`) e `config/invites.php`.
+  O link é `/convite/CODIGO`, vale uma vez, e no banco fica só o resumo do código
+  (`code_hash`): o link aparece uma única vez, na tela seguinte à criação
+  (`conta/includes/invite-box.php`), com botão de WhatsApp e de copiar.
+- Convite (7 dias): em Usuários (vendedor ou admin), e no bloco de administradores do
+  painel do dono e do painel da paróquia. Quem não tem conta cria; quem tem entra com a
+  senha dela. Criar o acesso direto, com senha, continua existindo.
+- Senha nova por link (24 horas): o admin gera para contas que são só do encontro dele;
+  para as demais, só o dono, em `painel/accounts.php` (lista de todas as contas, com
+  desativar e apagar conta sem vínculo nem histórico).
+- Pasta `conta/`: `convite.php`, `perfil.php` (nome; WhatsApp e senha pedem a senha
+  atual) e `escolher.php` (onde entrar, para quem tem mais de um lugar).
+- `auth_places()`, `auth_home_url()`, `auth_go_home()` e `require_account()` no
+  `config/auth.php`: um lugar só vai direto; mais de um, tela de escolha.
+- Com o mercado encerrado, a tela Usuários não grava (nem convite nem senha nova): quem
+  resolve é o dono, pela lista de contas.
 
 O que a Etapa 5 entregou (painel da paróquia, pasta `paroquia/`):
 - Endereço `/paroquia-cidade/` (visão geral) e `/paroquia-cidade/encontro.php` (criar e

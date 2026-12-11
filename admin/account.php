@@ -12,6 +12,8 @@ $currentAccount = require_admin();
 
 require_once __DIR__ . '/../config/security.php';
 
+require_once __DIR__ . '/../config/invites.php';
+
 
 /*
 |--------------------------------------------------------------------------
@@ -250,6 +252,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
     }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | LINK PARA A PESSOA CRIAR UMA SENHA NOVA
+        |--------------------------------------------------------------------------
+        |
+        | Só para contas que são só deste encontro: a de quem
+        | participa de outros lugares só o dono da plataforma redefine.
+        |
+        */
+
+        if (($_POST['action'] ?? '') === 'reset_link') {
+
+            if (
+                $isEditing &&
+                $canEditIdentity &&
+                !$isSelf
+            ) {
+
+                invite_flash(
+                    invite_create_reset(
+                        $pdo,
+                        (int) $account['id']
+                    ),
+                    'Link para ' . $account['name'] . ' criar uma senha nova',
+                    'Olá! Aqui está o link para você criar uma senha nova no Carmelito\'s (vale por ' .
+                    RESET_VALID_HOURS . ' horas, uma vez só):'
+                );
+
+            }
+
+            header('Location: accounts.php');
+            exit;
+
+        }
 
 
     /*
@@ -1524,6 +1562,49 @@ $whatsappValue =
 
 
         </form>
+
+
+                <?php if ($isEditing && $canEditIdentity && !$isSelf): ?>
+
+                    <!-- =================================================
+                         ESQUECEU A SENHA
+                    ================================================== -->
+
+                    <form
+                        method="POST"
+                        style="margin-top: 22px; padding-top: 18px; border-top: 1px solid #edf0ee;"
+                    >
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="<?= htmlspecialchars(
+                                csrf_token()
+                            ) ?>"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="reset_link"
+                        >
+
+                        <div class="field-help" style="margin: 0 0 10px;">
+                            A pessoa esqueceu a senha? Gere um link para ela mesma
+                            criar outra e mande pelo WhatsApp.
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="cancel-button"
+                            style="width: 100%;"
+                        >
+                            🔑 Gerar link de senha nova
+                        </button>
+
+                    </form>
+
+                <?php endif; ?>
 
 
     </section>

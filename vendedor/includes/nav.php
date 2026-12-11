@@ -215,6 +215,13 @@ $sellerNavItems = [
             ) ?>
         </span>
 
+        <a
+            href="/conta/perfil.php"
+            style="color: #4A4033;"
+        >
+            Perfil
+        </a>
+
         <a href="<?= htmlspecialchars(auth_url('admin/logout.php')) ?>">
             Sair
         </a>

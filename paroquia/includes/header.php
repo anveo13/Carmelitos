@@ -58,6 +58,10 @@
             Olá, <?= htmlspecialchars($account['name']) ?>
         </span>
 
+        <a href="/conta/perfil.php">
+            Perfil
+        </a>
+
         <a href="<?= htmlspecialchars(auth_url('admin/logout.php')) ?>">
             Sair
         </a>

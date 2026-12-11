@@ -317,42 +317,179 @@ function is_admin(): bool
 
 /*
 |--------------------------------------------------------------------------
-| TELA INICIAL DE CADA PAPEL
+| LUGARES EM QUE A CONTA ENTRA
 |--------------------------------------------------------------------------
 |
-| Administrador: dashboard. Vendedor: tela de venda.
+| Uma conta pode ter vários vínculos:
+|
+|   dono da plataforma   o painel geral (e, por ele, tudo)
+|   admin da paróquia    o painel da paróquia (e, por ele,
+|                        os encontros dela)
+|   admin do encontro    o dashboard do encontro
+|   vendedor             a tela de venda do mercado aberto
+|
+| Cada lugar: ['label', 'detail', 'url'].
+|
+*/
+
+function auth_places(): array
+{
+    $account = auth_account();
+
+    if ($account === null) {
+        return [];
+    }
+
+
+    if ($account['is_owner']) {
+
+        return [[
+            'label' => 'Painel da plataforma',
+            'detail' => 'Todas as paróquias e encontros',
+            'url' => '/painel/'
+        ]];
+
+    }
+
+
+    $places = [];
+
+    foreach (context_churches((int) $account['id']) as $church) {
+
+        $places[] = [
+            'label' => $church['name'],
+            'detail' => 'Administrador da paróquia · ' . $church['city'],
+            'url' => '/' . $church['slug'] . '/'
+        ];
+
+    }
+
+
+    // Um lugar por encontro: a lista já vem com o mercado atual primeiro.
+    $seen = [];
+
+    foreach (context_markets((int) $account['id'], false) as $market) {
+
+        // Encontros da paróquia são abertos pelo painel dela.
+        if (
+            $market['admin_level'] === 'church' ||
+            isset($seen[$market['gathering_id']])
+        ) {
+            continue;
+        }
+
+        $seen[$market['gathering_id']] = true;
+
+        $isAdmin =
+            $market['role'] === 'admin';
+
+        $places[] = [
+
+            'label' => $market['gathering_name'],
+
+            'detail' =>
+                ($isAdmin ? 'Administrador' : 'Vendedor') .
+                ' · mercado ' . $market['market_name'] .
+                ($market['market_status'] !== 'open' ? ' (encerrado)' : ''),
+
+            'url' =>
+                market_prefix($market) .
+                ($isAdmin ? '/admin/index.php' : '/')
+
+        ];
+
+    }
+
+    return $places;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| TELA INICIAL DA CONTA
+|--------------------------------------------------------------------------
+|
+| Um lugar só: vai direto. Mais de um: a tela de escolha.
 |
 */
 
 function auth_home_url(): string
 {
+    $places = auth_places();
+
+    if (count($places) === 1) {
+
+        return $places[0]['url'];
+
+    }
+
+    if (count($places) > 1) {
+
+        return '/conta/escolher.php';
+
+    }
+
+    // Sem lugar nenhum: quem chama trata (ver auth_go_home()).
+    return '/';
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| MANDAR A CONTA PARA O LUGAR DELA
+|--------------------------------------------------------------------------
+|
+| Usado quando a conta tenta abrir o que não é dela.
+| Sem lugar nenhum, mostra a tela "sem acesso".
+|
+*/
+
+function auth_go_home(): void
+{
     $account = auth_account();
 
-    // Dono da plataforma: o painel geral.
     if (
         $account !== null &&
-        $account['is_owner']
+        count(auth_places()) === 0
     ) {
-        return '/painel/';
-    }
 
-    // Admin de paróquia: o painel da paróquia.
-    if ($account !== null) {
-
-        $churches =
-            context_churches((int) $account['id']);
-
-        if (count($churches) > 0) {
-
-            return '/' . $churches[0]['slug'] . '/';
-
-        }
+        auth_no_market($account);
 
     }
 
-    return is_admin()
-        ? auth_url('admin/index.php')
-        : auth_url('');
+    header(
+        'Location: ' . auth_home_url()
+    );
+
+    exit;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| TELAS DA PRÓPRIA CONTA (perfil, escolher onde entrar)
+|--------------------------------------------------------------------------
+|
+| Basta estar logado: não dependem de encontro nem de
+| mercado.
+|
+*/
+
+function require_account(): array
+{
+    $account = auth_account();
+
+    if ($account === null) {
+
+        header(
+            'Location: ' . auth_url('admin/login.php')
+        );
+
+        exit;
+
+    }
+
+    return $account;
 }
 
 
@@ -396,21 +533,14 @@ function require_login(): array
 
     }
 
-    if ($account['market_id'] === null) {
+    // Sem mercado, ou endereço de um encontro que não é da
+    // conta: vai para o lugar dela (ou para a tela "sem acesso").
+    if (
+        $account['market_id'] === null ||
+        $account['route_denied']
+    ) {
 
-        auth_no_market($account);
-
-    }
-
-
-    // Endereço de um encontro que não é da conta: volta para o dela.
-    if ($account['route_denied']) {
-
-        header(
-            'Location: ' . auth_home_url()
-        );
-
-        exit;
+        auth_go_home();
 
     }
 
@@ -492,18 +622,7 @@ function require_owner(): array
 
     if (!$account['is_owner']) {
 
-        // Sem mercado nenhum, a conta cai na tela "sem acesso".
-        if ($account['market_id'] === null) {
-
-            auth_no_market($account);
-
-        }
-
-        header(
-            'Location: ' . auth_home_url()
-        );
-
-        exit;
+        auth_go_home();
 
     }
 
@@ -550,21 +669,7 @@ function require_church_admin(): array
     // Aberta direto pelo arquivo: manda para o endereço da paróquia.
     if ($churchId === null) {
 
-        if (
-            !$account['is_owner'] &&
-            count($churches) === 0 &&
-            $account['market_id'] === null
-        ) {
-
-            auth_no_market($account);
-
-        }
-
-        header(
-            'Location: ' . auth_home_url()
-        );
-
-        exit;
+        auth_go_home();
 
     }
 
@@ -612,20 +717,7 @@ function require_church_admin(): array
     // Paróquia de outra pessoa: volta para o lugar da conta.
     if ($church === null) {
 
-        if (
-            count($churches) === 0 &&
-            $account['market_id'] === null
-        ) {
-
-            auth_no_market($account);
-
-        }
-
-        header(
-            'Location: ' . auth_home_url()
-        );
-
-        exit;
+        auth_go_home();
 
     }
 
@@ -749,8 +841,9 @@ function require_admin(): array
     // Vendedor não abre telas de administrador.
     if ($account['role'] !== 'admin') {
 
+        // A tela de venda deste mesmo encontro.
         header(
-            'Location: ' . auth_home_url()
+            'Location: ' . auth_url('')
         );
 
         exit;

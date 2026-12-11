@@ -28,6 +28,45 @@
     </p>
 
 
+        <!-- Convite por link -->
+
+        <?php require __DIR__ . '/../../conta/includes/invite-box.php'; ?>
+
+        <form
+            method="POST"
+            style="margin-bottom: 14px;"
+        >
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= htmlspecialchars(csrf_token()) ?>"
+            >
+
+            <input
+                type="hidden"
+                name="action"
+                value="invite_admin"
+            >
+
+            <button
+                type="submit"
+                class="panel-button primary"
+            >
+                🔗 Convidar por link
+            </button>
+
+            <small
+                class="panel-card-meta"
+                style="display: block; margin-top: 6px;"
+            >
+                Gera um link para mandar pelo WhatsApp. A própria pessoa cria a
+                senha, ou entra com a conta que já tem. Vale 7 dias, uma vez só.
+            </small>
+
+        </form>
+
+
     <?php if (count($adminsList) === 0): ?>
 
         <div class="panel-list-row">
@@ -182,6 +221,13 @@
         >
             Adicionar administrador
         </button>
+
+        <small
+            class="panel-card-meta"
+            style="display: block; margin-top: 6px;"
+        >
+            Ou crie o acesso você mesmo, definindo a senha.
+        </small>
 
     </form>
 

@@ -1,0 +1,322 @@
+/* =========================================
+   TELAS DA CONTA
+   (convite, senha nova, perfil, escolher onde entrar)
+   ========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+
+    min-height: 100vh;
+
+    padding: 20px;
+
+    background:
+        linear-gradient(
+            160deg,
+            #02511F 0%,
+            #0a7a35 100%
+        );
+
+    color: #183b28;
+
+    font-family:
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        Arial,
+        sans-serif;
+}
+
+body.account-centered {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+}
+
+a {
+    color: #02511F;
+}
+
+
+/* =========================================
+   CARTÃO
+   ========================================= */
+
+.account-card {
+    width: min(100%, 440px);
+
+    margin: 0 auto;
+
+    padding: 30px 26px 26px;
+
+    border-radius: 20px;
+
+    background: #fff;
+
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.25);
+}
+
+.account-card.wide {
+    width: min(100%, 560px);
+
+    margin-top: 20px;
+
+    margin-bottom: 20px;
+}
+
+.account-logo {
+    display: block;
+
+    width: 90px;
+
+    height: 90px;
+
+    margin: 0 auto 12px;
+
+    object-fit: contain;
+}
+
+.account-card h1 {
+    margin: 0 0 8px;
+
+    text-align: center;
+
+    font-size: 23px;
+
+    color: #123d26;
+}
+
+.account-card h2 {
+    margin: 26px 0 12px;
+
+    padding-top: 20px;
+
+    border-top: 1px solid #edf0ee;
+
+    font-size: 16px;
+
+    color: #123d26;
+}
+
+.account-text {
+    margin: 0 0 18px;
+
+    text-align: center;
+
+    color: #5d6b63;
+
+    font-size: 14px;
+
+    line-height: 1.5;
+}
+
+.account-help {
+    margin: 16px 0 0;
+
+    text-align: center;
+
+    color: #8a948e;
+
+    font-size: 12px;
+}
+
+.account-top {
+    display: flex;
+
+    justify-content: space-between;
+
+    gap: 10px;
+
+    margin-bottom: 14px;
+
+    font-size: 13px;
+
+    font-weight: 800;
+}
+
+.account-top a {
+    text-decoration: none;
+}
+
+
+/* =========================================
+   FORMULÁRIO
+   ========================================= */
+
+.account-field {
+    margin-bottom: 15px;
+}
+
+.account-field label {
+    display: block;
+
+    margin-bottom: 6px;
+
+    font-size: 13px;
+
+    font-weight: 800;
+}
+
+.account-field input {
+    width: 100%;
+
+    height: 50px;
+
+    padding: 0 14px;
+
+    border: 1px solid #dce3df;
+
+    border-radius: 10px;
+
+    background: #fff;
+
+    color: #183b28;
+
+    /* 16px evita o zoom automático no iPhone */
+    font-size: 16px;
+
+    outline: none;
+}
+
+.account-field input:focus {
+    border-color: #087A3D;
+
+    box-shadow: 0 0 0 3px rgba(8, 122, 61, 0.1);
+}
+
+.account-field small {
+    display: block;
+
+    margin-top: 5px;
+
+    color: #8a948e;
+
+    font-size: 12px;
+
+    line-height: 1.4;
+}
+
+.account-button {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 100%;
+
+    min-height: 50px;
+
+    padding: 0 16px;
+
+    border: 0;
+
+    border-radius: 11px;
+
+    background: #02511F;
+
+    color: #fff;
+
+    font-family: inherit;
+
+    font-size: 15px;
+
+    font-weight: 800;
+
+    text-decoration: none;
+
+    cursor: pointer;
+}
+
+.account-button:hover {
+    background: #036b29;
+}
+
+.account-error,
+.account-flash {
+    margin-bottom: 16px;
+
+    padding: 12px 14px;
+
+    border-radius: 10px;
+
+    background: #fff0ed;
+
+    color: #a63f22;
+
+    font-size: 13px;
+
+    font-weight: 600;
+}
+
+.account-flash {
+    background: #E7F6EA;
+
+    color: #02511F;
+}
+
+
+/* =========================================
+   LUGARES (onde a conta entra)
+   ========================================= */
+
+.account-place {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 12px;
+
+    margin-bottom: 10px;
+
+    padding: 15px 16px;
+
+    border: 2px solid #e1e7e3;
+
+    border-radius: 14px;
+
+    color: inherit;
+
+    text-decoration: none;
+}
+
+.account-place:hover {
+    border-color: #02511F;
+
+    background: #f1f8f3;
+}
+
+.account-place strong {
+    display: block;
+
+    font-size: 16px;
+
+    color: #123d26;
+}
+
+.account-place small {
+    display: block;
+
+    margin-top: 3px;
+
+    color: #7a857f;
+
+    font-size: 12px;
+}
+
+.account-place span {
+    flex-shrink: 0;
+
+    color: #02511F;
+
+    font-weight: 800;
+}

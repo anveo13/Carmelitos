@@ -21,7 +21,7 @@
 const PANEL_RESERVED_SLUGS = [
     'login', 'logout', 'sair', 'painel', 'convite', 'perfil', 'termos',
     'admin', 'api', 'assets', 'config', 'database', 'docs', 'tests',
-    'vendedor', 'paroquia', 'index', 'index-php'
+    'vendedor', 'paroquia', 'conta', 'index', 'index-php'
 ];
 
 
@@ -495,6 +495,57 @@ function panel_handle_admins(
     }
 
 
+    /*
+    | Convite por link: a própria pessoa cria a senha (ou
+    | entra com a conta que já tem).
+    */
+
+    if ($action === 'invite_admin') {
+
+        require_once __DIR__ . '/../../config/invites.php';
+
+        $role =
+            $scope === 'church'
+                ? 'church_admin'
+                : 'gathering_admin';
+
+        $table =
+            $scope === 'church'
+                ? 'churches'
+                : 'gatherings';
+
+        $stmt = $pdo->prepare("
+            SELECT name
+            FROM {$table}
+            WHERE id = ?
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            $id
+        ]);
+
+        $placeName =
+            (string) $stmt->fetchColumn();
+
+        invite_flash(
+            invite_create(
+                $pdo,
+                $role,
+                [$scope . '_id' => $id]
+            ),
+            'Convite de administrador criado',
+            'Olá! Você foi convidado para ser ' .
+            ($scope === 'church' ? 'administrador da ' : 'administrador do encontro ') .
+            $placeName . ' no Carmelito\'s. Abra este link para entrar (vale por ' .
+            INVITE_VALID_DAYS . ' dias, uma vez só):'
+        );
+
+        return ['done' => 'invited'];
+
+    }
+
+
     if ($action === 'add_admin') {
 
         $result =
@@ -543,6 +594,8 @@ const PANEL_DONE_MESSAGES = [
 
     'admin_existing' => '✅ Essa pessoa já tinha conta na plataforma: ganhou o acesso e entra com a senha que já usa.',
 
-    'admin_removed' => '✅ Acesso removido.'
+    'admin_removed' => '✅ Acesso removido.',
+
+    'invited' => '✅ Convite criado. Mande o link abaixo para a pessoa.'
 
 ];
